@@ -21,8 +21,9 @@ export class WebServer {
     this.router.addRoute('POST', '/api/clean', this.handleClean.bind(this));
     this.router.addRoute('GET', '/api/projects', this.handleProjects.bind(this));
     this.router.addRoute('GET', '/api/events', this.handleSSE.bind(this));
-    
-    const publicDir = path.join(process.cwd(), 'web-ui', 'public');
+
+    // Use __dirname to find web-ui relative to this file, works in both dev and production
+    const publicDir = path.join(__dirname, '../../web-ui/public');
     this.router.addStaticRoute('/', publicDir);
   }
 

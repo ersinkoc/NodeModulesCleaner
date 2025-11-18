@@ -273,11 +273,9 @@ export class ArgParser {
       }
     }
 
-    // Execute command if found
-    if (command && command.execute) {
-      command.execute(result);
-    }
-    
+    // Do NOT execute command during parse - let the caller do that
+    // This provides better separation of concerns and makes testing easier
+
     return result;
   }
 

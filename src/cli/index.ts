@@ -35,7 +35,16 @@ async function main() {
   }
 
   if (args.includes('--version') || args.includes('-v')) {
-    console.log('NodeModulesCleaner v1.0.0');
+    // Read version from package.json to avoid version mismatches
+    const fs = require('fs');
+    const path = require('path');
+    try {
+      const packageJsonPath = path.join(__dirname, '../../package.json');
+      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+      console.log(`NodeModulesCleaner v${packageJson.version}`);
+    } catch {
+      console.log('NodeModulesCleaner v1.0.1');
+    }
     process.exit(0);
   }
 

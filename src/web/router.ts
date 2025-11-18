@@ -87,12 +87,24 @@ export class Router {
   private async serveStatic(filePath: string, directory: string, res: ServerResponse): Promise<void> {
     const fs = await import('fs/promises');
     const path = await import('path');
-    
-    const fullPath = path.join(directory, filePath);
-    
+
+    // Sanitize file path to prevent directory traversal attacks
+    const normalizedPath = path.normalize(filePath).replace(/^(\.\.[\/\\])+/, '');
+    const fullPath = path.join(directory, normalizedPath);
+
+    // Ensure the resolved path is within the allowed directory
+    const resolvedPath = path.resolve(fullPath);
+    const resolvedDirectory = path.resolve(directory);
+
+    if (!resolvedPath.startsWith(resolvedDirectory)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+
     try {
       const stats = await fs.stat(fullPath);
-      
+
       if (stats.isDirectory()) {
         const indexPath = path.join(fullPath, 'index.html');
         await this.serveFile(indexPath, res);
@@ -141,24 +153,36 @@ export class Router {
   private async parseBody(req: IncomingMessage): Promise<any> {
     return new Promise((resolve, reject) => {
       let body = '';
-      
+      const maxSize = 10 * 1024 * 1024; // 10MB max request size
+      let size = 0;
+
       req.on('data', chunk => {
+        size += chunk.length;
+
+        // Prevent DoS attacks with huge requests
+        if (size > maxSize) {
+          req.destroy();
+          reject(new Error('Request body too large'));
+          return;
+        }
+
         body += chunk.toString();
       });
-      
+
       req.on('end', () => {
         if (!body) {
           resolve(null);
           return;
         }
-        
+
         const contentType = req.headers['content-type'] || '';
-        
+
         if (contentType.includes('application/json')) {
           try {
             resolve(JSON.parse(body));
           } catch (error) {
-            resolve(null);
+            console.error('JSON parse error:', error);
+            reject(new Error('Invalid JSON in request body'));
           }
         } else if (contentType.includes('application/x-www-form-urlencoded')) {
           const params = new URLSearchParams(body);
@@ -167,7 +191,7 @@ export class Router {
           resolve(body);
         }
       });
-      
+
       req.on('error', reject);
     });
   }
@@ -199,16 +223,23 @@ export class Router {
     };
     
     enhanced.setCookie = (name: string, value: string, options?: any) => {
-      const opts = { path: '/', ...options };
+      // Set secure defaults to prevent XSS/CSRF attacks
+      const opts = {
+        path: '/',
+        httpOnly: true,        // Prevent JavaScript access
+        secure: true,          // Only send over HTTPS
+        sameSite: 'Strict',    // Prevent CSRF
+        ...options
+      };
       let cookie = `${name}=${value}`;
-      
+
       if (opts.maxAge) cookie += `; Max-Age=${opts.maxAge}`;
       if (opts.path) cookie += `; Path=${opts.path}`;
       if (opts.domain) cookie += `; Domain=${opts.domain}`;
       if (opts.secure) cookie += '; Secure';
       if (opts.httpOnly) cookie += '; HttpOnly';
       if (opts.sameSite) cookie += `; SameSite=${opts.sameSite}`;
-      
+
       res.setHeader('Set-Cookie', cookie);
       return enhanced;
     };

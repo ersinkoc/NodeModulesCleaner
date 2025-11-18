@@ -149,21 +149,22 @@ export class Glob {
       .replace(/\\\(/g, '__ESCAPED_LPAREN__')
       .replace(/\\\)/g, '__ESCAPED_RPAREN__');
     
-    // Handle brace expansion like {js,ts} BEFORE escaping
+    // Handle brace expansion like {js,ts} using placeholders to avoid escaping issues
     if (expandedPattern.includes('{') && expandedPattern.includes('}') && !expandedPattern.includes('__ESCAPED_')) {
       const braceMatch = expandedPattern.match(/\{([^}]+)\}/);
       if (braceMatch) {
         const options = braceMatch[1].split(',');
-        expandedPattern = expandedPattern.replace(braceMatch[0], `(${options.join('|')})`);
+        // Use placeholder that won't be escaped
+        expandedPattern = expandedPattern.replace(braceMatch[0], `__BRACE_START__${options.join('__BRACE_OR__')}__BRACE_END__`);
       }
     }
 
-    // First save special patterns with unique markers that won't be escaped
+    // Save special patterns with unique markers that won't be escaped
     expandedPattern = expandedPattern.replace(/\*\*/g, '__DOUBLE_STAR__');
     expandedPattern = expandedPattern.replace(/\*/g, '__SINGLE_STAR__');
     expandedPattern = expandedPattern.replace(/\?/g, '__QUESTION__');
-    
-    // Now escape special regex characters
+
+    // Now escape special regex characters (but NOT the ones we've already marked)
     let regexStr = expandedPattern
       .replace(/\\/g, '/')
       .replace(/\./g, '\\.')
@@ -171,13 +172,12 @@ export class Glob {
       .replace(/\^/g, '\\^')
       .replace(/\$/g, '\\$')
       .replace(/\[/g, '\\[')
-      .replace(/\]/g, '\\]')
-      .replace(/\{/g, '\\{')
-      .replace(/\}/g, '\\}')
-      .replace(/\(/g, '\\(')
-      .replace(/\)/g, '\\)');
+      .replace(/\]/g, '\\]');
 
-    // Now replace glob patterns
+    // Now replace glob patterns and brace expansion
+    regexStr = regexStr.replace(/__BRACE_START__/g, '(');
+    regexStr = regexStr.replace(/__BRACE_OR__/g, '|');
+    regexStr = regexStr.replace(/__BRACE_END__/g, ')');
     regexStr = regexStr.replace(/__SINGLE_STAR__/g, '[^/]*');
     regexStr = regexStr.replace(/__QUESTION__/g, '[^/]');
     regexStr = regexStr.replace(/__DOUBLE_STAR__/g, '.*');

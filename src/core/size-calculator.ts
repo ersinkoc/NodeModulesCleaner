@@ -27,8 +27,10 @@ export class SizeCalculator {
             const stats = await fs.stat(fullPath);
             return stats.size;
           } else if (entry.isSymbolicLink()) {
+            // Use lstat for symlinks to get the link itself, not the target
+            // This prevents infinite loops and double-counting
             try {
-              const stats = await fs.stat(fullPath);
+              const stats = await fs.lstat(fullPath);
               return stats.size;
             } catch {
               return 0;
