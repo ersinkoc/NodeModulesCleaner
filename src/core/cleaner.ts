@@ -101,7 +101,7 @@ export class Cleaner {
       cleaned,
       failed,
       savedSpace,
-      success: true,  // Always return success, errors are in the errors array
+      success: failed.length === 0,  // Success only if no failures occurred
       deletedCount: cleaned.length,
       totalSizeFreed: savedSpace,
       errors

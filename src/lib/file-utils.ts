@@ -320,11 +320,22 @@ export class FileUtils {
   }
   
   getTempDirectorySync(): string {
-    const tmpDir = process.platform === 'win32' 
+    const tmpDir = process.platform === 'win32'
       ? process.env.TEMP || process.env.TMP || 'C:\\Temp'
       : '/tmp';
-    
-    return path.join(tmpDir, 'nmc');
+
+    const nmcTmpDir = path.join(tmpDir, 'nmc');
+
+    // Ensure directory exists synchronously
+    try {
+      fsSync.mkdirSync(nmcTmpDir, { recursive: true });
+    } catch (error: any) {
+      if (error.code !== 'EEXIST') {
+        console.error('Failed to create temp directory:', error);
+      }
+    }
+
+    return nmcTmpDir;
   }
 }
 
