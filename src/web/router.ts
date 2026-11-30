@@ -89,14 +89,14 @@ export class Router {
     const path = await import('path');
 
     // Sanitize file path to prevent directory traversal attacks
-    const normalizedPath = path.normalize(filePath).replace(/^(\.\.[\/\\])+/, '');
+    const normalizedPath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
     const fullPath = path.join(directory, normalizedPath);
 
     // Ensure the resolved path is within the allowed directory
     const resolvedPath = path.resolve(fullPath);
     const resolvedDirectory = path.resolve(directory);
 
-    if (!resolvedPath.startsWith(resolvedDirectory)) {
+    if (resolvedPath !== resolvedDirectory && !resolvedPath.startsWith(resolvedDirectory + path.sep)) {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('Forbidden');
       return;

@@ -97,10 +97,11 @@ export class Table {
     const remainingPadding = totalWidth - colors.strip(paddedText).length;
     
     switch (align) {
-      case 'center':
+      case 'center': {
         const leftPad = Math.floor(remainingPadding / 2);
         const rightPad = remainingPadding - leftPad;
         return ' '.repeat(leftPad) + paddedText + ' '.repeat(rightPad);
+      }
       case 'right':
         return ' '.repeat(remainingPadding) + paddedText;
       default:

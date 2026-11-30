@@ -1,24 +1,40 @@
 {
   "name": "@oxog/nmc",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Zero-dependency Node.js tool for finding, analyzing, and cleaning node_modules directories",
   "main": "dist/index.js",
-  "bin": {
-    "nmc": "./dist/cli/index.js"
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
+  "bin": {
+    "nmc": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "web-ui/public",
+    "CHANGELOG.md"
+  ],
   "scripts": {
-    "build": "tsc",
-    "build:web": "node scripts/build-web.js",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "dev": "tsx src/cli/index.ts",
     "dev:web": "node scripts/dev-server.js",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint src tests --ext .ts --max-warnings=0",
+    "format": "prettier --write \"src/**/*.ts\"",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "lint": "eslint src --ext .ts",
-    "format": "prettier --write \"src/**/*.ts\"",
+    "test:package": "node scripts/check-package.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
     "package": "node scripts/package.js",
-    "prepublishOnly": "npm run test && npm run build",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "keywords": [
     "node_modules",
@@ -32,8 +48,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ersinkoc/NodeModulesCleaner"
+    "url": "git+https://github.com/ersinkoc/NodeModulesCleaner.git"
   },
+  "bugs": {
+    "url": "https://github.com/ersinkoc/NodeModulesCleaner/issues"
+  },
+  "homepage": "https://github.com/ersinkoc/NodeModulesCleaner#readme",
   "engines": {
     "node": ">=16.0.0"
   },

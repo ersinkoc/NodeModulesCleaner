@@ -19,7 +19,6 @@ export const scanCommand: CommandHandler = {
     },
     {
       name: 'hidden',
-      alias: 'h',
       type: 'boolean',
       description: 'Include hidden directories',
       default: false
@@ -35,29 +34,66 @@ export const scanCommand: CommandHandler = {
       name: 'sort',
       alias: 's',
       type: 'string',
-      description: 'Sort by: size, age, name, packages',
+      description: 'Sort by: size, age (oldest first), name, packages',
       default: 'size'
+    },
+    {
+      name: 'limit',
+      alias: 'l',
+      type: 'number',
+      description: 'Show at most N results'
+    },
+    {
+      name: 'min-size',
+      type: 'number',
+      description: 'Only node_modules of at least N MB'
+    },
+    {
+      name: 'exclude',
+      alias: 'e',
+      type: 'string',
+      description: 'Comma-separated glob patterns of paths to skip (e.g. "**/vendor/**")'
     }
   ],
   execute: async (args: ParsedArgs) => {
     const targetPath = args.args[0] || process.cwd();
     const absolutePath = path.resolve(targetPath);
+    const json = Boolean(args.options.json);
+    // With --json, stdout carries only the JSON document; messages go to stderr.
+    const log = json ? (...a: unknown[]) => console.error(...a) : (...a: unknown[]) => console.log(...a);
 
-    console.log(colors.cyan(`Scanning for node_modules in: ${absolutePath}\n`));
-    
-    spinner.start('Scanning directories...');
+    log(colors.cyan(`Scanning for node_modules in: ${absolutePath}\n`));
+
+    if (!json) spinner.start('Scanning directories...');
 
     try {
-      const results = await scanner.scan(absolutePath, {
+      const excludePaths = typeof args.options.exclude === 'string'
+        ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
+        : [];
+      let results = await scanner.scan(absolutePath, {
         maxDepth: args.options.depth,
         includeHidden: args.options.hidden,
-        parallel: true
+        parallel: true,
+        ...(excludePaths.length > 0 ? { excludePaths } : {})
       });
 
-      spinner.succeed(`Found ${results.length} node_modules directories`);
+      if (typeof args.options['min-size'] === 'number') {
+        const threshold = args.options['min-size'] * 1024 * 1024;
+        results = results.filter(r => r.size >= threshold);
+      }
+
+      if (json) {
+        log(`Found ${results.length} node_modules directories`);
+      } else {
+        spinner.succeed(`Found ${results.length} node_modules directories`);
+      }
 
       if (results.length === 0) {
-        console.log(colors.yellow('\nNo node_modules directories found.'));
+        if (json) {
+          console.log('[]');
+        } else {
+          log(colors.yellow('\nNo node_modules directories found.'));
+        }
         return;
       }
 
@@ -77,14 +113,18 @@ export const scanCommand: CommandHandler = {
           break;
       }
 
-      if (args.options.json) {
-        console.log(JSON.stringify(results, null, 2));
-      } else {
-        displayResults(results);
-      }
-
       const totalSize = results.reduce((sum, r) => sum + r.size, 0);
       const totalPackages = results.reduce((sum, r) => sum + r.packageCount, 0);
+
+      if (typeof args.options.limit === 'number' && args.options.limit >= 0) {
+        results = results.slice(0, args.options.limit);
+      }
+
+      if (json) {
+        console.log(JSON.stringify(results, null, 2));
+        return;
+      }
+      displayResults(results);
 
       console.log('\n' + colors.bold('Summary:'));
       console.log(`  Total node_modules: ${colors.cyan(results.length.toString())}`);
@@ -95,9 +135,9 @@ export const scanCommand: CommandHandler = {
         console.log('\n' + colors.warning('Consider running "nmc clean" to free up disk space.'));
       }
     } catch (error) {
-      spinner.fail('Scan failed');
+      if (!json) spinner.fail('Scan failed');
       console.error(colors.error(`Error: ${error}`));
-      process.exit(1);
+      process.exitCode = 1;
     }
   }
 };

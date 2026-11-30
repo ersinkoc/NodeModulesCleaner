@@ -1,3 +1,8 @@
+// Never run the real `npm cache clean --force` / `yarn cache clean` from tests:
+// they would wipe the developer's package-manager caches.
+jest.mock('child_process', () => ({ execSync: jest.fn() }));
+
+import { execSync } from 'child_process';
 import { Cleaner } from '../../src/core/cleaner';
 import { NodeModulesInfo } from '../../src/types';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
@@ -73,18 +78,11 @@ describe('Cleaner', () => {
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(0);
       expect(result.totalSizeFreed).toBe(0);
-      // Errors may exist if node_modules doesn't exist, so check accordingly
-      if (result.errors && result.errors.length > 0) {
-        expect(result.errors[0]).toContain('not found');
-      }
-      
-      // Check if path exists before testing
-      const existsBefore = await fs.access(nodeModulesPath).then(() => true).catch(() => false);
-      if (existsBefore) {
-        // If it existed before, it should still exist after dry run
-        const existsAfter = await fs.access(nodeModulesPath).then(() => true).catch(() => false);
-        expect(existsAfter).toBe(true);
-      }
+      expect(result.errors).toEqual([]);
+      expect(result.wouldClean).toEqual([nodeModulesPath]);
+
+      const existsAfter = await fs.access(nodeModulesPath).then(() => true).catch(() => false);
+      expect(existsAfter).toBe(true);
     });
 
     it('should handle non-existent paths gracefully', async () => {
@@ -92,7 +90,9 @@ describe('Cleaner', () => {
       
       const result = await cleaner.clean([nonExistentPath]);
       
-      expect(result.success).toBe(true);
+      // A target that cannot be cleaned is a failure, not a success.
+      expect(result.success).toBe(false);
+      expect(result.failed).toEqual([nonExistentPath]);
       expect(result.deletedCount).toBe(0);
       expect(result.errors.length).toBe(1);
       expect(result.errors[0]).toContain('not found');
@@ -110,28 +110,30 @@ describe('Cleaner', () => {
       
       const result = await cleaner.clean([validPath, invalidPath]);
       
-      expect(result.success).toBe(true);
-      expect(result.deletedCount).toBeGreaterThanOrEqual(0);
-      expect(result.errors.length).toBeGreaterThanOrEqual(0);
+      expect(result.success).toBe(false);
+      expect(result.cleaned).toEqual([validPath]);
+      expect(result.failed).toEqual([invalidPath]);
+      expect(result.errors).toHaveLength(1);
     });
 
-    it.skip('should force delete when force option is true', async () => {
+    it('deletes read-only files inside node_modules', async () => {
       const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
-      
-      // Ensure node_modules exists
-      await fs.mkdir(nodeModulesPath, { recursive: true });
-      
-      // Create a read-only file
       const readOnlyFile = path.join(nodeModulesPath, 'readonly.txt');
       await fs.writeFile(readOnlyFile, 'test');
-      if (process.platform !== 'win32') {
-        await fs.chmod(readOnlyFile, 0o444);
-      }
-      
-      const result = await cleaner.clean([nodeModulesPath], { force: true });
-      
+      await fs.chmod(readOnlyFile, 0o444);
+
+      const result = await cleaner.clean([nodeModulesPath]);
+
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(1);
+    });
+
+    it('does not let force bypass the node_modules name check', async () => {
+      const result = await cleaner.clean([testProjectPaths[0]], { force: true });
+
+      expect(result.success).toBe(false);
+      expect(result.errors[0]).toContain('not named node_modules');
+      await expect(fs.access(path.join(testProjectPaths[0], 'package.json'))).resolves.toBeUndefined();
     });
   });
 
@@ -164,7 +166,7 @@ describe('Cleaner', () => {
   });
 
   describe('calculateSize', () => {
-    it.skip('should calculate directory size correctly', async () => {
+    it('should calculate directory size correctly', async () => {
       const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
       
       const size = await cleaner.calculateSize(nodeModulesPath);
@@ -185,14 +187,11 @@ describe('Cleaner', () => {
       const linkPath = path.join(TEST_FIXTURES_DIR, 'symlink-test');
       
       // Create symlink (skip on Windows if no permission)
-      try {
-        await fs.symlink(sourcePath, linkPath, 'dir');
-        const size = await cleaner.calculateSize(linkPath);
-        expect(size).toBeGreaterThanOrEqual(0);
-      } catch (error) {
-        // Skip test if symlinks not supported
-        expect(true).toBe(true);
-      }
+      await fs.symlink(sourcePath, linkPath, 'dir');
+      const size = await cleaner.calculateSize(linkPath);
+      // The link is measured, not the tree it points to.
+      expect(size).toBe((await fs.lstat(linkPath)).size);
+      await fs.unlink(linkPath);
     });
   });
 
@@ -216,7 +215,7 @@ describe('Cleaner', () => {
     });
   });
 
-  describe.skip('cleanPackageLockFiles', () => {
+  describe('cleanPackageLockFiles', () => {
     it('should remove package-lock.json files', async () => {
       // Create package-lock files
       for (const projectPath of testProjectPaths) {
@@ -272,22 +271,35 @@ describe('Cleaner', () => {
   });
 
   describe('cleanNpmCache', () => {
-    it('should attempt to clean npm cache', async () => {
+    it('runs npm cache clean', async () => {
       const result = await cleaner.cleanNpmCache();
-      
-      // Result depends on system state, just check structure
-      expect(result).toHaveProperty('success');
-      expect(result).toHaveProperty('sizeFreed');
+
+      expect(execSync).toHaveBeenCalledWith('npm cache clean --force', { stdio: 'pipe' });
+      expect(result.success).toBe(true);
+    });
+
+    it('reports failures', async () => {
+      (execSync as jest.Mock).mockImplementationOnce(() => { throw new Error('boom'); });
+      const result = await cleaner.cleanNpmCache();
+
+      expect(result.success).toBe(false);
+      expect(result.message).toContain('boom');
     });
   });
 
   describe('cleanYarnCache', () => {
-    it('should attempt to clean yarn cache', async () => {
+    it('runs yarn cache clean', async () => {
       const result = await cleaner.cleanYarnCache();
-      
-      // Result depends on system state, just check structure
-      expect(result).toHaveProperty('success');
-      expect(result).toHaveProperty('sizeFreed');
+
+      expect(execSync).toHaveBeenCalledWith('yarn cache clean', { stdio: 'pipe' });
+      expect(result.success).toBe(true);
+    });
+
+    it('reports failures', async () => {
+      (execSync as jest.Mock).mockImplementationOnce(() => { throw new Error('nope'); });
+      const result = await cleaner.cleanYarnCache();
+
+      expect(result.success).toBe(false);
     });
   });
 
@@ -322,6 +334,9 @@ describe('Cleaner', () => {
       const nonExistentPath = path.join(TEST_FIXTURES_DIR, 'non-existent', 'node_modules');
       
       await expect(cleaner.backup(nonExistentPath)).rejects.toThrow();
+      // No empty or partial backup directory is left behind.
+      const leftovers = await fs.readdir(path.join(TEST_FIXTURES_DIR, 'nmc')).catch(() => []);
+      expect(leftovers.filter(name => name.startsWith('non-existent_node_modules'))).toEqual([]);
     });
   });
 

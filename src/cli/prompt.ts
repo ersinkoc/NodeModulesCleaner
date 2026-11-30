@@ -123,7 +123,7 @@ export class Prompt {
   }
 
   async password(question: string): Promise<string> {
-    const rl = this.createInterface();
+    this.createInterface();
     
     return new Promise((resolve) => {
       const stdin = process.stdin;

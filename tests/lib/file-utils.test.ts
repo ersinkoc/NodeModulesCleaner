@@ -349,7 +349,7 @@ describe('fileUtils', () => {
     });
   });
 
-  describe.skip('watchDirectory', () => {
+  describe('watchDirectory', () => {
     it('should watch for file changes', (done) => {
       const watchPath = path.join(testDir, 'watch');
       fsSync.mkdirSync(watchPath);
@@ -360,17 +360,18 @@ describe('fileUtils', () => {
           expect(event).toBeTruthy();
           expect(filename).toBe('new.txt');
           watcherClosed = true;
+          clearTimeout(timeout);
           watcher.close();
           done();
         }
       });
       
-      // Add timeout to prevent hanging
+      // Fail (instead of hanging or passing vacuously) when no event arrives.
       const timeout = setTimeout(() => {
         if (!watcherClosed) {
           watcherClosed = true;
           watcher.close();
-          done();
+          done(new Error('no watch event received'));
         }
       }, 2000);
       
@@ -405,7 +406,7 @@ describe('fileUtils', () => {
       }
     });
 
-    it.skip('should handle concurrent operations', async () => {
+    it('should handle concurrent operations', async () => {
       const operations = Array.from({ length: 10 }, async (_, i) => {
         const filePath = path.join(testDir, `concurrent-${i}.txt`);
         await fileUtils.writeFile(filePath, `content-${i}`);

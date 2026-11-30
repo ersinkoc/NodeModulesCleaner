@@ -4,54 +4,123 @@ import { ProgressCallback } from '../types/index';
 
 export class SizeCalculator {
   private cache = new Map<string, { size: number; timestamp: number }>();
-  private cacheTimeout = 60000;
+  // Caching is opt-in (setCacheTimeout): a long-lived process such as the web
+  // server would otherwise report stale sizes after a reinstall and keep one
+  // entry per directory it ever measured.
+  private cacheTimeout = 0;
 
+  /** Maximum number of file-system operations in flight per calculation. */
+  private concurrency = 32;
+
+  /**
+   * Total apparent size of everything below `dirPath`, like `du --apparent-size`:
+   * - symbolic links are never followed (a link counts as its own lstat size),
+   *   so links pointing outside the tree and link cycles are harmless;
+   * - a file with several hard links inside the tree is counted once;
+   * - the walk is iterative with bounded concurrency, so very large or very deep
+   *   trees neither exhaust file descriptors (EMFILE) nor the call stack;
+   * - unreadable entries are skipped and counted in `lastErrorCount`.
+   */
   async calculateDirSize(dirPath: string): Promise<number> {
     const cached = this.cache.get(dirPath);
     if (cached && Date.now() - cached.timestamp < this.cacheTimeout) {
       return cached.size;
     }
+    if (cached) this.cache.delete(dirPath);
 
-    let totalSize = 0;
-
+    let rootStats;
     try {
-      const entries = await fs.readdir(dirPath, { withFileTypes: true });
-
-      const promises = entries.map(async (entry) => {
-        const fullPath = path.join(dirPath, entry.name);
-
-        try {
-          if (entry.isDirectory()) {
-            return await this.calculateDirSize(fullPath);
-          } else if (entry.isFile()) {
-            const stats = await fs.stat(fullPath);
-            return stats.size;
-          } else if (entry.isSymbolicLink()) {
-            // Use lstat for symlinks to get the link itself, not the target
-            // This prevents infinite loops and double-counting
-            try {
-              const stats = await fs.lstat(fullPath);
-              return stats.size;
-            } catch {
-              return 0;
-            }
-          }
-          return 0;
-        } catch (error) {
-          console.error(`Error calculating size for ${fullPath}:`, error);
-          return 0;
-        }
-      });
-
-      const sizes = await Promise.all(promises);
-      totalSize = sizes.reduce((sum, size) => sum + size, 0);
-
-      this.cache.set(dirPath, { size: totalSize, timestamp: Date.now() });
-    } catch (error) {
-      console.error(`Error reading directory ${dirPath}:`, error);
+      rootStats = await fs.lstat(dirPath);
+    } catch {
+      this.lastErrorCount = 1;
+      return 0;
+    }
+    if (!rootStats.isDirectory()) {
+      // A symlink (even one pointing at a directory) or a plain file.
+      this.lastErrorCount = 0;
+      return rootStats.size;
     }
 
+    let totalSize = 0;
+    let errors = 0;
+    const seenInodes = new Set<string>();
+    const pendingDirs: string[] = [dirPath];
+    const pendingFiles: string[] = [];
+    let active = 0;
+
+    await new Promise<void>((resolve) => {
+      const pump = (): void => {
+        while (active < this.concurrency && (pendingFiles.length > 0 || pendingDirs.length > 0)) {
+          active++;
+          const file = pendingFiles.pop();
+          const task = file !== undefined ? this.statEntry(file) : this.readDir(pendingDirs.pop()!);
+          task.then((outcome) => {
+            if (outcome.kind === 'error') {
+              errors++;
+            } else if (outcome.kind === 'size') {
+              const s = outcome.stats;
+              if (s.nlink > 1) {
+                const key = `${s.dev}:${s.ino}`;
+                if (!seenInodes.has(key)) {
+                  seenInodes.add(key);
+                  totalSize += s.size;
+                }
+              } else {
+                totalSize += s.size;
+              }
+            } else {
+              for (const entry of outcome.entries) {
+                const fullPath = path.join(outcome.dir, entry.name);
+                if (entry.isDirectory()) pendingDirs.push(fullPath);
+                else pendingFiles.push(fullPath);
+              }
+            }
+            active--;
+            if (active === 0 && pendingFiles.length === 0 && pendingDirs.length === 0) {
+              resolve();
+            } else {
+              pump();
+            }
+          });
+        }
+      };
+      pump();
+    });
+
+    this.lastErrorCount = errors;
+    if (this.cacheTimeout > 0) {
+      this.cache.set(dirPath, { size: totalSize, timestamp: Date.now() });
+    }
     return totalSize;
+  }
+
+  /** Number of entries that could not be read during the last calculateDirSize call. */
+  lastErrorCount = 0;
+
+  private async statEntry(filePath: string): Promise<
+    { kind: 'size'; stats: { size: number; nlink: number; dev: number | bigint; ino: number | bigint } } | { kind: 'error' }
+  > {
+    try {
+      // bigint inode numbers: on Windows they can exceed Number.MAX_SAFE_INTEGER.
+      const s = await fs.lstat(filePath, { bigint: true });
+      return { kind: 'size', stats: { size: Number(s.size), nlink: Number(s.nlink), dev: s.dev, ino: s.ino } };
+    } catch {
+      return { kind: 'error' };
+    }
+  }
+
+  private async readDir(dir: string): Promise<
+    { kind: 'dir'; dir: string; entries: import('fs').Dirent[] } | { kind: 'error' }
+  > {
+    try {
+      return { kind: 'dir', dir, entries: await fs.readdir(dir, { withFileTypes: true }) };
+    } catch {
+      return { kind: 'error' };
+    }
+  }
+
+  setConcurrency(limit: number): void {
+    this.concurrency = Math.max(1, Math.floor(limit));
   }
 
   async calculateWithProgress(
@@ -73,7 +142,7 @@ export class SizeCalculator {
             count++;
           }
         }
-      } catch {}
+      } catch { /* unreadable: skip */ }
       return count;
     };
 
@@ -97,9 +166,9 @@ export class SizeCalculator {
               processedFiles++;
               callback(processedFiles, totalFiles, `Processing: ${entry.name}`);
             }
-          } catch {}
+          } catch { /* unreadable: skip */ }
         }
-      } catch {}
+      } catch { /* unreadable: skip */ }
 
       return size;
     };
@@ -162,7 +231,7 @@ export class SizeCalculator {
     return `${(bytes / Math.pow(k, i + 1)).toFixed(2)} ${sizes[i]}`;
   }
 
-  async getSizeDetails(dirPath: string, filter?: string | { exclude?: string[] }): Promise<any> {
+  async getSizeDetails(dirPath: string, _filter?: string | { exclude?: string[] }): Promise<any> {
     const stats = await this.getDirectoryStats(dirPath);
     return {
       path: dirPath,
@@ -246,10 +315,10 @@ export class SizeCalculator {
               if (!largestFile || stats.size > largestFile.size) {
                 largestFile = { path: fullPath, size: stats.size };
               }
-            } catch {}
+            } catch { /* unreadable: skip */ }
           }
         }
-      } catch {}
+      } catch { /* unreadable: skip */ }
     };
 
     await processDirectory(dirPath);

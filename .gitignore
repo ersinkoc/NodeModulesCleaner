@@ -7,6 +7,10 @@ dist/
 *.js.map
 *.d.ts
 !scripts/*.js
+!scripts/*.mjs
+!web-ui/public/app.js
+!tests/package/*.cjs
+!tests/package/*.mjs
 
 # Web UI build
 web-ui/public/bundle.*

@@ -75,7 +75,7 @@ export class Spinner {
   succeed(text?: string): void {
     this.stop();
     const finalText = text || this.text;
-    const output = `${colors.success('✓')} ${finalText}\n`;
+    const output = `${colors.green('✓')} ${finalText}\n`;
     if (this.isEnabled) {
       if (this.stream && this.stream.clearLine) {
         this.stream.clearLine(0);
@@ -88,7 +88,7 @@ export class Spinner {
   fail(text?: string): void {
     this.stop();
     const finalText = text || this.text;
-    const output = `${colors.error('✗')} ${finalText}\n`;
+    const output = `${colors.red('✗')} ${finalText}\n`;
     if (this.isEnabled) {
       if (this.stream && this.stream.clearLine) {
         this.stream.clearLine(0);
@@ -101,7 +101,7 @@ export class Spinner {
   warn(text?: string): void {
     this.stop();
     const finalText = text || this.text;
-    const output = `${colors.warning('⚠')} ${finalText}\n`;
+    const output = `${colors.yellow('⚠')} ${finalText}\n`;
     if (this.isEnabled) {
       if (this.stream && this.stream.clearLine) {
         this.stream.clearLine(0);
@@ -114,7 +114,7 @@ export class Spinner {
   info(text?: string): void {
     this.stop();
     const finalText = text || this.text;
-    const output = `${colors.info('ℹ')} ${finalText}\n`;
+    const output = `${colors.blue('ℹ')} ${finalText}\n`;
     if (this.isEnabled) {
       if (this.stream && this.stream.clearLine) {
         this.stream.clearLine(0);

@@ -1,5 +1,4 @@
 import * as path from 'path';
-import * as fs from 'fs/promises';
 import { NodeModulesInfo, ScanOptions, PackageInfo } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { sizeCalculator } from './size-calculator';
@@ -16,8 +15,17 @@ export class Scanner {
       ...options
     };
 
-    const nodeModulesPaths = await this.findNodeModules(rootPath, opts);
-    
+    const root = path.resolve(rootPath);
+    let nodeModulesPaths: string[];
+
+    // `nmc scan path/to/node_modules` means that directory itself.
+    const rootStats = await fileUtils.getLinkStats(root);
+    if (path.basename(root) === 'node_modules' && rootStats && rootStats.isDirectory()) {
+      nodeModulesPaths = [root];
+    } else {
+      nodeModulesPaths = await this.findNodeModules(root, opts);
+    }
+
     if (opts.parallel) {
       return await this.scanParallel(nodeModulesPaths);
     } else {
@@ -28,52 +36,56 @@ export class Scanner {
   private async findNodeModules(rootPath: string, options: ScanOptions): Promise<string[]> {
     const results: string[] = [];
     const visited = new Set<string>();
-    
+    const maxDepth = options.maxDepth ?? 10;
+
     const shouldExclude = (dirPath: string): boolean => {
+      // Hidden-ness and patterns are judged on the part below the scan root, so a
+      // root that itself lives under a dot-directory (~/.config/x) still works.
+      const relative = path.relative(rootPath, dirPath);
       if (!options.includeHidden) {
-        const parts = dirPath.split(path.sep);
-        if (parts.some(part => part.startsWith('.') && part !== '.')) {
+        const parts = relative.split(path.sep);
+        if (parts.some(part => part.startsWith('.') && part !== '.' && part !== '..')) {
           return true;
         }
       }
-      
+
       if (options.excludePaths) {
+        const relativePosix = relative.split(path.sep).join('/');
         for (const pattern of options.excludePaths) {
-          if (glob.isMatch(dirPath, pattern)) {
+          if (glob.isMatch(dirPath, pattern) || glob.isMatch(relativePosix, pattern)) {
             return true;
           }
         }
       }
-      
+
       return false;
     };
 
     const walk = async (currentPath: string, depth: number = 0): Promise<void> => {
-      if (depth > (options.maxDepth || 10)) return;
-      
+      if (depth > maxDepth) return;
+
       const normalizedPath = path.normalize(currentPath);
       if (visited.has(normalizedPath)) return;
       visited.add(normalizedPath);
 
-      try {
-        const entries = await fileUtils.readDirectoryWithTypes(currentPath);
-        
-        for (const entry of entries) {
-          if (!entry.isDirectory()) continue;
-          
-          const fullPath = path.join(currentPath, entry.name);
-          
-          if (shouldExclude(fullPath)) continue;
-          
-          if (entry.name === 'node_modules') {
-            results.push(fullPath);
-            continue;
-          }
-          
-          await walk(fullPath, depth + 1);
+      // Dirent types come from readdir without following links: symbolic links
+      // (including a symlinked node_modules) are never descended into or reported.
+      const entries = await fileUtils.readDirectoryWithTypes(currentPath);
+
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+
+        const fullPath = path.join(currentPath, entry.name);
+
+        if (shouldExclude(fullPath)) continue;
+
+        if (entry.name === 'node_modules') {
+          // Do not descend: nested node_modules are part of this one.
+          results.push(fullPath);
+          continue;
         }
-      } catch (error) {
-        console.error(`Error scanning ${currentPath}:`, error);
+
+        await walk(fullPath, depth + 1);
       }
     };
 
@@ -82,13 +94,18 @@ export class Scanner {
   }
 
   private async scanParallel(paths: string[]): Promise<NodeModulesInfo[]> {
-    const promises = paths.map(p => this.scanSingleNodeModules(p));
-    const results = await Promise.allSettled(promises);
-    
-    return results
-      .filter(r => r.status === 'fulfilled')
-      .map(r => (r as PromiseFulfilledResult<NodeModulesInfo>).value)
-      .filter(r => r !== null) as NodeModulesInfo[];
+    // Bounded: each node_modules walk already runs several operations in parallel.
+    const limit = 4;
+    const results: Array<NodeModulesInfo | null> = new Array(paths.length).fill(null);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < paths.length) {
+        const index = next++;
+        results[index] = await this.scanSingleNodeModules(paths[index]);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, paths.length) }, worker));
+    return results.filter((r): r is NodeModulesInfo => r !== null);
   }
 
   private async scanSequential(paths: string[]): Promise<NodeModulesInfo[]> {
@@ -137,14 +154,15 @@ export class Scanner {
       const entries = await fileUtils.readDirectoryWithTypes(nodeModulesPath);
       
       for (const entry of entries) {
-        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+        // Symlinked packages (pnpm, workspaces) are listed too; only reading follows them.
+        if (!(entry.isDirectory() || entry.isSymbolicLink()) || entry.name.startsWith('.')) continue;
         
         const packagePath = path.join(nodeModulesPath, entry.name);
         
         if (entry.name.startsWith('@')) {
           const scopedEntries = await fileUtils.readDirectoryWithTypes(packagePath);
           for (const scopedEntry of scopedEntries) {
-            if (scopedEntry.isDirectory()) {
+            if (scopedEntry.isDirectory() || scopedEntry.isSymbolicLink()) {
               const scopedPackagePath = path.join(packagePath, scopedEntry.name);
               const info = await this.getPackageInfo(scopedPackagePath, `${entry.name}/${scopedEntry.name}`);
               if (info) packages.push(info);
@@ -194,7 +212,7 @@ export class Scanner {
         const packageJson = await fileUtils.readJson(packageJsonPath);
         return packageJson.name;
       }
-    } catch {}
+    } catch { /* unreadable: skip */ }
     
     return path.basename(projectPath);
   }
@@ -226,7 +244,7 @@ export class Scanner {
           const fullPath = path.join(currentPath, entry.name);
           await walk(fullPath, depth + 1);
         }
-      } catch {}
+      } catch { /* unreadable: skip */ }
     };
     
     await walk(rootPath);

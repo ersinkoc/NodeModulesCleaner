@@ -1,13 +1,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileUtils } from '../../src/lib/file-utils';
+import { TEST_FIXTURES_DIR } from '../setup';
 
 describe('FileUtils - watchDirectory', () => {
   let tempDir: string;
   let watcher: fs.FSWatcher | null = null;
 
   beforeEach(async () => {
-    tempDir = path.join(process.cwd(), 'test-watch-' + Date.now());
+    tempDir = path.join(TEST_FIXTURES_DIR, 'test-watch-' + Date.now());
     await fileUtils.ensureDirectory(tempDir);
   });
 

@@ -25,6 +25,11 @@ export const analyzeCommand: CommandHandler = {
       default: 0
     },
     {
+      name: 'min-size',
+      type: 'number',
+      description: 'Same as --size-threshold'
+    },
+    {
       name: 'age-threshold',
       type: 'number',
       description: 'Minimum age in days to include',
@@ -33,8 +38,19 @@ export const analyzeCommand: CommandHandler = {
     {
       name: 'duplicates',
       type: 'boolean',
-      description: 'Find duplicate packages',
+      description: 'Find duplicate packages (disable with --no-duplicates)',
       default: true
+    },
+    {
+      name: 'find-duplicates',
+      type: 'boolean',
+      description: 'Same as --duplicates'
+    },
+    {
+      name: 'exclude',
+      alias: 'e',
+      type: 'string',
+      description: 'Comma-separated glob patterns of paths to skip'
     },
     {
       name: 'json',
@@ -53,28 +69,35 @@ export const analyzeCommand: CommandHandler = {
   execute: async (args: ParsedArgs) => {
     const targetPath = args.args[0] || process.cwd();
     const absolutePath = path.resolve(targetPath);
+    const json = Boolean(args.options.json);
+    const log = json ? (...a: unknown[]) => console.error(...a) : (...a: unknown[]) => console.log(...a);
 
-    console.log(colors.cyan(`Analyzing node_modules in: ${absolutePath}\n`));
-    
-    spinner.start('Scanning directories...');
+    log(colors.cyan(`Analyzing node_modules in: ${absolutePath}\n`));
+
+    if (!json) spinner.start('Scanning directories...');
 
     try {
+      const excludePaths = typeof args.options.exclude === 'string'
+        ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
+        : [];
       const scanResults = await scanner.scan(absolutePath, {
         maxDepth: args.options.depth,
-        parallel: true
+        parallel: true,
+        ...(excludePaths.length > 0 ? { excludePaths } : {})
       });
 
-      spinner.update('Analyzing results...');
+      if (!json) spinner.update('Analyzing results...');
 
+      const sizeThresholdMB = args.options['min-size'] ?? args.options['size-threshold'] ?? 0;
       const analysis = await analyzer.analyze(scanResults, {
-        sizeThreshold: (args.options['size-threshold'] || 0) * 1024 * 1024,
+        sizeThreshold: sizeThresholdMB * 1024 * 1024,
         ageThreshold: args.options['age-threshold'] || 0,
-        findDuplicates: args.options.duplicates
+        findDuplicates: args.options.duplicates !== false || args.options['find-duplicates'] === true
       });
 
-      spinner.succeed('Analysis complete');
+      if (!json) spinner.succeed('Analysis complete');
 
-      if (args.options.json) {
+      if (json) {
         console.log(JSON.stringify(analysis, null, 2));
         return;
       }
@@ -106,15 +129,15 @@ export const analyzeCommand: CommandHandler = {
       }
 
     } catch (error) {
-      spinner.fail('Analysis failed');
+      if (!json) spinner.fail('Analysis failed');
       console.error(colors.error(`Error: ${error}`));
-      process.exit(1);
+      process.exitCode = 1;
     }
   }
 };
 
 function displayAnalysis(analysis: any): void {
-  const { statistics, duplicates, results } = analysis;
+  const { statistics, duplicates } = analysis;
 
   console.log('\n' + colors.bold('Statistics:'));
   console.log(`  Total node_modules: ${colors.cyan(statistics.totalNodeModules.toString())}`);

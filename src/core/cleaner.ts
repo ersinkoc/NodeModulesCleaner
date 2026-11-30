@@ -1,22 +1,47 @@
 import * as path from 'path';
+import * as fs from 'fs/promises';
 import { execSync } from 'child_process';
 import { NodeModulesInfo, CleanOptions } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { colors } from '../cli/colors';
+import { sizeCalculator } from './size-calculator';
+import { deletionBlockedReason, isFilesystemRoot, isHomeDirectory } from './safety';
+
+export interface CleanResult {
+  /** Paths that were deleted (or, for a symlinked node_modules, unlinked). */
+  cleaned: string[];
+  /** Paths that were refused or could not be (fully) deleted. */
+  failed: string[];
+  /** Bytes freed by the deleted directories. */
+  savedSpace: number;
+  /** True when nothing failed. */
+  success: boolean;
+  deletedCount: number;
+  totalSizeFreed: number;
+  /** One human-readable reason per failed path. */
+  errors: string[];
+  /** In dry-run mode: the paths that would have been deleted. */
+  wouldClean: string[];
+}
 
 export class Cleaner {
+  /**
+   * Deletes node_modules directories.
+   *
+   * Every target is re-checked right before deletion: it must exist, be named
+   * `node_modules`, not be nested inside another node_modules, not be a file-system
+   * root, the home directory, the global Node.js module directory or the directory
+   * that contains this tool, and (in a git project with a .gitignore) be ignored by
+   * git. A node_modules that is a symbolic link is unlinked; its target is never
+   * touched. Symbolic links inside a deleted tree are removed, never followed.
+   *
+   * `options.force` is accepted for backwards compatibility but no longer bypasses
+   * these checks; skipping the confirmation prompt is a CLI concern.
+   */
   async clean(
-    targets: NodeModulesInfo[] | string[], 
+    targets: NodeModulesInfo[] | string[],
     options?: CleanOptions
-  ): Promise<{
-    cleaned: string[];
-    failed: string[];
-    savedSpace: number;
-    success?: boolean;
-    deletedCount?: number;
-    totalSizeFreed?: number;
-    errors?: string[];
-  }> {
+  ): Promise<CleanResult> {
     const opts: CleanOptions = {
       dryRun: false,
       backup: false,
@@ -28,72 +53,74 @@ export class Cleaner {
     const cleaned: string[] = [];
     const failed: string[] = [];
     const errors: string[] = [];
+    const wouldClean: string[] = [];
     let savedSpace = 0;
+    const seen = new Set<string>();
 
-    // Convert string[] to NodeModulesInfo[] if needed
-    let nodeModulesInfos: NodeModulesInfo[];
-    if (targets.length > 0 && typeof targets[0] === 'string') {
-      const { SizeCalculator } = await import('./size-calculator');
-      const sizeCalc = new SizeCalculator();
-      
-      nodeModulesInfos = [];
-      for (const targetPath of targets as string[]) {
-        try {
-          if (!await fileUtils.exists(targetPath)) {
-            errors.push(`Path not found: ${targetPath}`);
-            failed.push(targetPath);
-            continue;
-          }
-          
-          const size = await sizeCalc.calculateDirSize(targetPath);
-          const packageCount = await this.countPackages(targetPath);
-          
-          nodeModulesInfos.push({
-            path: targetPath,
-            size,
-            sizeFormatted: sizeCalc.formatSize(size),
-            packageCount,
-            lastModified: new Date(),
-            packages: [],
-            projectPath: path.dirname(targetPath),
-            projectName: path.basename(path.dirname(targetPath))
-          });
-        } catch (error) {
-          errors.push(`Failed to process ${targetPath}: ${error}`);
-          failed.push(targetPath);
-        }
-      }
-    } else {
-      nodeModulesInfos = targets as NodeModulesInfo[];
-    }
+    for (const target of targets as Array<NodeModulesInfo | string>) {
+      const targetPath = path.resolve(typeof target === 'string' ? target : target.path);
+      if (seen.has(targetPath)) continue;
+      seen.add(targetPath);
 
-    for (const target of nodeModulesInfos) {
+      const fail = (reason: string): void => {
+        failed.push(targetPath);
+        errors.push(`${reason}: ${targetPath}`);
+        console.error(colors.error(`Skipped: ${targetPath}`));
+        console.error(colors.gray(`  Reason: ${reason}`));
+      };
+
+      let deleting = false;
       try {
-        if (opts.dryRun) {
-          console.log(colors.yellow(`[DRY RUN] Would delete: ${target.path}`));
-          console.log(colors.gray(`  Size: ${target.sizeFormatted}`));
-          console.log(colors.gray(`  Packages: ${target.packageCount}`));
-          // Don't count as cleaned in dry run
-          // savedSpace += target.size;
-          // cleaned.push(target.path);
-        } else {
-          if (opts.backup) {
-            await this.backup(target.path);
-          }
-
-          await this.deleteNodeModules(target.path, opts.force);
-          
-          savedSpace += target.size;
-          cleaned.push(target.path);
-          
-          console.log(colors.success(`Deleted: ${target.path}`));
-          console.log(colors.gray(`  Freed: ${target.sizeFormatted}`));
+        const stats = await fileUtils.getLinkStats(targetPath);
+        if (!stats) {
+          fail('Path not found');
+          continue;
         }
-      } catch (error) {
-        failed.push(target.path);
-        errors.push(`Failed to delete ${target.path}: ${error}`);
-        console.error(colors.error(`Failed to delete: ${target.path}`));
-        console.error(colors.gray(`  Error: ${error}`));
+
+        const validation = await this.validateBeforeClean(targetPath);
+        if (!validation.valid) {
+          fail(validation.reason || 'Refused');
+          continue;
+        }
+
+        const isLink = stats.isSymbolicLink();
+        const size = isLink
+          ? 0
+          : typeof target === 'string'
+            ? await sizeCalculator.calculateDirSize(targetPath)
+            : target.size;
+        const sizeFormatted = fileUtils.formatBytes(size);
+
+        if (opts.dryRun) {
+          wouldClean.push(targetPath);
+          console.log(colors.yellow(`[DRY RUN] Would ${isLink ? 'unlink' : 'delete'}: ${targetPath}`));
+          console.log(colors.gray(`  Size: ${sizeFormatted}`));
+          if (typeof target !== 'string') {
+            console.log(colors.gray(`  Packages: ${target.packageCount}`));
+          }
+          continue;
+        }
+
+        if (opts.backup && !isLink) {
+          await this.backup(targetPath);
+        }
+
+        deleting = true;
+        if (isLink) {
+          // Remove the link itself; never recurse into (or delete) its target.
+          await fileUtils.deleteFile(targetPath);
+        } else {
+          await this.deleteNodeModules(targetPath);
+        }
+
+        savedSpace += size;
+        cleaned.push(targetPath);
+        console.log(colors.success(`${isLink ? 'Unlinked' : 'Deleted'}: ${targetPath}`));
+        console.log(colors.gray(`  Freed: ${sizeFormatted}`));
+      } catch (error: any) {
+        const partial = deleting && (await fileUtils.getLinkStats(targetPath)) ? ' (partially deleted)' : '';
+        const what = deleting ? `Failed to delete${partial}` : 'Failed before deletion';
+        fail(`${what}: ${error && error.code ? `${error.code} ${error.path || ''}`.trim() : error}`);
       }
     }
 
@@ -101,10 +128,11 @@ export class Cleaner {
       cleaned,
       failed,
       savedSpace,
-      success: failed.length === 0,  // Success only if no failures occurred
+      success: failed.length === 0,
       deletedCount: cleaned.length,
       totalSizeFreed: savedSpace,
-      errors
+      errors,
+      wouldClean
     };
   }
 
@@ -112,48 +140,17 @@ export class Cleaner {
     nodeModulesPath: string,
     options?: CleanOptions
   ): Promise<boolean> {
-    const opts: CleanOptions = {
-      dryRun: false,
-      backup: false,
-      force: false,
-      ...options
-    };
-
-    try {
-      if (!await fileUtils.exists(nodeModulesPath)) {
-        console.log(colors.warning(`Path does not exist: ${nodeModulesPath}`));
-        return false;
-      }
-
-      if (opts.dryRun) {
-        console.log(colors.yellow(`[DRY RUN] Would delete: ${nodeModulesPath}`));
-        return true;
-      }
-
-      if (opts.backup) {
-        await this.backup(nodeModulesPath);
-      }
-
-      await this.deleteNodeModules(nodeModulesPath, opts.force);
-      console.log(colors.success(`Deleted: ${nodeModulesPath}`));
-      
-      return true;
-    } catch (error) {
-      console.error(colors.error(`Failed to delete: ${nodeModulesPath}`));
-      console.error(colors.gray(`  Error: ${error}`));
-      return false;
-    }
+    const result = await this.clean([nodeModulesPath], options);
+    return result.failed.length === 0;
   }
 
-  private async deleteNodeModules(nodeModulesPath: string, force: boolean = false): Promise<void> {
-    if (!force) {
-      const isNodeModules = path.basename(nodeModulesPath) === 'node_modules';
-      if (!isNodeModules) {
-        throw new Error('Path is not a node_modules directory. Use --force to override.');
-      }
+  private async deleteNodeModules(nodeModulesPath: string): Promise<void> {
+    const blocked = deletionBlockedReason(nodeModulesPath);
+    if (blocked) {
+      throw new Error(blocked);
     }
-
-    await fileUtils.removeDirectory(nodeModulesPath, { recursive: true, force: true });
+    // fs.rm never follows symbolic links inside the tree: links are unlinked.
+    await fs.rm(nodeModulesPath, { recursive: true, force: false, maxRetries: 2 });
   }
 
   async backup(nodeModulesPath: string): Promise<string> {
@@ -164,9 +161,20 @@ export class Cleaner {
     const tmpDir = await fileUtils.getTempDirectory();
     const backupPath = path.join(tmpDir, `${projectName}_node_modules_${timestamp}`);
     
+    const source = await fileUtils.getLinkStats(nodeModulesPath);
+    if (!source || !source.isDirectory()) {
+      throw new Error(`Cannot back up ${nodeModulesPath}: not a directory`);
+    }
+
     console.log(colors.info(`Creating backup at: ${backupPath}`));
-    
-    await fileUtils.copyDirectory(nodeModulesPath, backupPath);
+
+    try {
+      await fileUtils.copyDirectory(nodeModulesPath, backupPath);
+    } catch (error) {
+      // Do not leave a partial backup behind.
+      await fs.rm(backupPath, { recursive: true, force: true });
+      throw error;
+    }
     
     console.log(colors.success(`Backup created successfully`));
     
@@ -177,11 +185,7 @@ export class Cleaner {
     rootPath: string,
     ageInDays: number,
     options?: CleanOptions
-  ): Promise<{
-    cleaned: string[];
-    failed: string[];
-    savedSpace: number;
-  }> {
+  ): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
     const results = await scanner.scan(rootPath);
     
@@ -199,11 +203,7 @@ export class Cleaner {
     rootPath: string,
     sizeThresholdMB: number,
     options?: CleanOptions
-  ): Promise<{
-    cleaned: string[];
-    failed: string[];
-    savedSpace: number;
-  }> {
+  ): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
     const results = await scanner.scan(rootPath);
     
@@ -218,64 +218,75 @@ export class Cleaner {
   async cleanDuplicates(
     rootPath: string,
     options?: CleanOptions
-  ): Promise<{
-    cleaned: string[];
-    failed: string[];
-    savedSpace: number;
-  }> {
+  ): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
-    const { analyzer } = await import('./analyzer');
-    
     const results = await scanner.scan(rootPath);
+    const targetsToClean = await this.selectDuplicateTargets(results);
+
+    console.log(colors.info(`Found ${targetsToClean.length} duplicate node_modules to clean`));
+
+    return await this.clean(targetsToClean, options);
+  }
+
+  /**
+   * For every package installed in more than one scanned project, keeps the most
+   * recently modified node_modules and returns the others. Note that this selects
+   * whole node_modules directories, not individual packages.
+   */
+  async selectDuplicateTargets(results: NodeModulesInfo[]): Promise<NodeModulesInfo[]> {
+    const { analyzer } = await import('./analyzer');
     const duplicates = await analyzer.analyzeDuplicates(results);
-    
-    const targetsToClean: NodeModulesInfo[] = [];
-    
+    const selected = new Map<string, NodeModulesInfo>();
+
     for (const dup of duplicates.packages) {
       if (dup.locations.length > 1) {
         const sortedLocations = results
           .filter(r => dup.locations.includes(r.projectPath))
           .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
-        
-        if (sortedLocations.length > 1) {
-          targetsToClean.push(...sortedLocations.slice(1));
+
+        for (const info of sortedLocations.slice(1)) {
+          selected.set(info.path, info);
         }
       }
     }
-    
-    console.log(colors.info(`Found ${targetsToClean.length} duplicate node_modules to clean`));
-    
-    return await this.clean(targetsToClean, options);
+
+    return Array.from(selected.values());
   }
 
   async validateBeforeClean(nodeModulesPath: string): Promise<{
     valid: boolean;
     reason?: string;
   }> {
-    if (!await fileUtils.exists(nodeModulesPath)) {
+    const stats = await fileUtils.getLinkStats(nodeModulesPath);
+    if (!stats) {
       return { valid: false, reason: 'Path does not exist' };
     }
 
-    if (!await fileUtils.isDirectory(nodeModulesPath)) {
+    if (!stats.isDirectory() && !stats.isSymbolicLink()) {
       return { valid: false, reason: 'Path is not a directory' };
     }
 
-    const basename = path.basename(nodeModulesPath);
+    const basename = path.basename(path.resolve(nodeModulesPath));
     if (basename !== 'node_modules') {
       return { valid: false, reason: 'Directory is not named node_modules' };
     }
 
-    const projectPath = path.dirname(nodeModulesPath);
+    const blocked = deletionBlockedReason(nodeModulesPath);
+    if (blocked) {
+      return { valid: false, reason: blocked };
+    }
+
+    const projectPath = path.dirname(path.resolve(nodeModulesPath));
     const gitPath = path.join(projectPath, '.git');
-    
+
     if (await fileUtils.exists(gitPath)) {
       const gitignorePath = path.join(projectPath, '.gitignore');
       if (await fileUtils.exists(gitignorePath)) {
         const gitignore = await fileUtils.readFile(gitignorePath);
         if (!gitignore.includes('node_modules')) {
-          return { 
-            valid: false, 
-            reason: 'node_modules is not in .gitignore - may be tracked by git' 
+          return {
+            valid: false,
+            reason: 'node_modules is not in .gitignore - may be tracked by git'
           };
         }
       }
@@ -290,7 +301,6 @@ export class Cleaner {
 
   async calculateSize(dirPath: string): Promise<number> {
     try {
-      const { sizeCalculator } = await import('./size-calculator');
       return await sizeCalculator.calculateDirSize(dirPath);
     } catch {
       return 0;
@@ -307,6 +317,7 @@ export class Cleaner {
   }
   
   async deleteDirectory(dirPath: string): Promise<void> {
+    assertNotRootOrHome(dirPath);
     if (!await fileUtils.exists(dirPath)) {
       throw new Error(`Directory not found: ${dirPath}`);
     }
@@ -384,6 +395,7 @@ export class Cleaner {
       throw new Error(`Backup not found: ${backupPath}`);
     }
     
+    assertNotRootOrHome(targetPath);
     // Remove existing if it exists
     if (await fileUtils.exists(targetPath)) {
       await fileUtils.removeDirectory(targetPath, { recursive: true, force: true });
@@ -391,6 +403,12 @@ export class Cleaner {
     
     // Copy backup to target
     await fileUtils.copyDirectory(backupPath, targetPath);
+  }
+}
+
+function assertNotRootOrHome(dirPath: string): void {
+  if (isFilesystemRoot(dirPath) || isHomeDirectory(dirPath)) {
+    throw new Error(`Refusing to delete ${path.resolve(dirPath)}: file-system root or home directory`);
   }
 }
 

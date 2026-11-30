@@ -180,6 +180,8 @@ export class Glob {
     regexStr = regexStr.replace(/__BRACE_END__/g, ')');
     regexStr = regexStr.replace(/__SINGLE_STAR__/g, '[^/]*');
     regexStr = regexStr.replace(/__QUESTION__/g, '[^/]');
+    // `**/` also matches zero directories: `**/*.js` matches `a.js`.
+    regexStr = regexStr.replace(/__DOUBLE_STAR__\//g, '(?:.*/)?');
     regexStr = regexStr.replace(/__DOUBLE_STAR__/g, '.*');
     
     // Replace escaped characters with their literal versions
@@ -348,7 +350,8 @@ export class Glob {
   }
 
   expandBraces(pattern: string): string[] {
-    const match = pattern.match(/\{([^}]+)\}/);
+    // Escaped braces (\{ \}) are literal and never expanded.
+    const match = pattern.match(/(?<!\\)\{((?:[^{}\\]|\\.)+?)(?<!\\)\}/);
     if (!match) {
       return [pattern];
     }

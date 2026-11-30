@@ -1,6 +1,5 @@
 import { Analyzer } from '../../src/core/analyzer';
 import { NodeModulesInfo } from '../../src/types';
-import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 
 describe('Analyzer', () => {
   let analyzer: Analyzer;

@@ -340,7 +340,7 @@ describe('Spinner', () => {
       
       spinner.start();
       
-      for (const frame of frames) {
+      for (let i = 0; i < frames.length; i++) {
         jest.advanceTimersByTime(80);
       }
       

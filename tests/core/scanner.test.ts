@@ -37,14 +37,14 @@ describe('Scanner', () => {
       expect(info).toHaveProperty('projectPath');
     });
 
-    it.skip('should respect maxDepth option', async () => {
+    it('should respect maxDepth option', async () => {
       const shallowResults = await scanner.scan(TEST_FIXTURES_DIR, { maxDepth: 1 });
       const deepResults = await scanner.scan(TEST_FIXTURES_DIR, { maxDepth: 10 });
       
       expect(deepResults.length).toBeGreaterThanOrEqual(shallowResults.length);
     });
 
-    it.skip('should exclude paths based on excludePaths option', async () => {
+    it('should exclude paths based on excludePaths option', async () => {
       const allResults = await scanner.scan(TEST_FIXTURES_DIR);
       const excludedResults = await scanner.scan(TEST_FIXTURES_DIR, {
         excludePaths: ['**/scanner-test/**']
@@ -53,7 +53,7 @@ describe('Scanner', () => {
       expect(excludedResults.length).toBeLessThan(allResults.length);
     });
 
-    it.skip('should handle includeHidden option', async () => {
+    it('should handle includeHidden option', async () => {
       // Create hidden directory
       const hiddenPath = path.join(TEST_FIXTURES_DIR, '.hidden-project');
       await fs.mkdir(hiddenPath, { recursive: true });
@@ -95,7 +95,7 @@ describe('Scanner', () => {
       expect(projects.length).toBeGreaterThan(0);
     });
 
-    it.skip('should respect maxDepth parameter', async () => {
+    it('should respect maxDepth parameter', async () => {
       const shallowProjects = await scanner.findAllProjects(TEST_FIXTURES_DIR, 1);
       const deepProjects = await scanner.findAllProjects(TEST_FIXTURES_DIR, 5);
       
@@ -150,7 +150,7 @@ describe('Scanner', () => {
       expect(scopedPackage).toBeDefined();
     });
 
-    it.skip('should calculate package size', async () => {
+    it('should calculate package size', async () => {
       const results = await scanner.scan(testProjectPath);
       const packages = results[0].packages;
       

@@ -12,7 +12,7 @@ describe('glob', () => {
     // Ensure clean state
     try {
       await fs.rm(testDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* unreadable: skip */ }
     
     await fs.mkdir(testDir, { recursive: true });
     
@@ -207,7 +207,7 @@ describe('glob', () => {
     });
   });
 
-  describe.skip('performance', () => {
+  describe('performance', () => {
     it('should handle large directory structures', async () => {
       // Create many files
       const promises = [];
@@ -220,7 +220,8 @@ describe('glob', () => {
       const matches = await glob.match('*.js', testDir);
       const duration = Date.now() - start;
       
-      expect(matches.length).toBe(102); // 100 + 2 original files
+      // file0.js..file99.js; file1.js and file2.js from beforeEach are overwritten.
+      expect(matches.length).toBe(100);
       expect(duration).toBeLessThan(1000); // Should be fast
     });
 
@@ -238,7 +239,7 @@ describe('glob', () => {
     });
   });
 
-  describe.skip('edge cases', () => {
+  describe('edge cases', () => {
     it('should handle empty pattern', async () => {
       const matches = await glob.match('', testDir);
       
@@ -297,7 +298,7 @@ describe('glob', () => {
   });
 
   describe('pattern validation', () => {
-    it.skip('should validate glob patterns', () => {
+    it('should validate glob patterns', () => {
       expect(glob.isValidPattern('*.js')).toBe(true);
       expect(glob.isValidPattern('**/*.{js,ts}')).toBe(true);
       expect(glob.isValidPattern('[!abc]*.txt')).toBe(true);

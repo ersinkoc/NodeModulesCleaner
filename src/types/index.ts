@@ -66,6 +66,10 @@ export interface ParsedArgs {
   args: string[];
   options: Record<string, any>;
   flags: Set<string>;
+  /** Options that no registered command or global option declares. */
+  unknownOptions?: string[];
+  /** Problems such as a missing or non-numeric option value. */
+  errors?: string[];
 }
 
 export interface CommandHandler {

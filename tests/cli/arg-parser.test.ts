@@ -1,5 +1,11 @@
 import { ArgParser } from '../../src/cli/arg-parser';
 
+// parse() only parses; running the matched command is the caller's job.
+async function run(parser: ArgParser, argv: string[]): Promise<void> {
+  const parsed = parser.parse(argv);
+  await parser.getCommand(parsed.command)!.execute(parsed);
+}
+
 describe('ArgParser', () => {
   let parser: ArgParser;
 
@@ -65,39 +71,39 @@ describe('ArgParser', () => {
   });
 
   describe('command', () => {
-    it('should register command', () => {
+    it('should register command', async () => {
       const handler = jest.fn();
       parser.command('test <arg>', 'Test command', handler);
       
-      parser.parse(['node', 'script', 'test', 'value']);
+      await run(parser, ['node', 'script', 'test', 'value']);
       
       expect(handler).toHaveBeenCalledWith(['value'], expect.any(Object));
     });
 
-    it('should handle command with multiple arguments', () => {
+    it('should handle command with multiple arguments', async () => {
       const handler = jest.fn();
       parser.command('deploy <env> <version>', 'Deploy command', handler);
       
-      parser.parse(['node', 'script', 'deploy', 'prod', 'v1.0.0']);
+      await run(parser, ['node', 'script', 'deploy', 'prod', 'v1.0.0']);
       
       expect(handler).toHaveBeenCalledWith(['prod', 'v1.0.0'], expect.any(Object));
     });
 
-    it('should handle optional command arguments', () => {
+    it('should handle optional command arguments', async () => {
       const handler = jest.fn();
       parser.command('init [name]', 'Init command', handler);
       
-      parser.parse(['node', 'script', 'init']);
+      await run(parser, ['node', 'script', 'init']);
       
       expect(handler).toHaveBeenCalledWith([], expect.any(Object));
     });
 
-    it('should pass options to command handler', () => {
+    it('should pass options to command handler', async () => {
       const handler = jest.fn();
       parser.option('-v, --verbose', 'Verbose');
       parser.command('test', 'Test command', handler);
       
-      parser.parse(['node', 'script', 'test', '--verbose']);
+      await run(parser, ['node', 'script', 'test', '--verbose']);
       
       expect(handler).toHaveBeenCalledWith(
         [],
@@ -105,11 +111,11 @@ describe('ArgParser', () => {
       );
     });
 
-    it('should handle nested commands', () => {
+    it('should handle nested commands', async () => {
       const handler = jest.fn();
       parser.command('db:migrate', 'Database migration', handler);
       
-      parser.parse(['node', 'script', 'db:migrate']);
+      await run(parser, ['node', 'script', 'db:migrate']);
       
       expect(handler).toHaveBeenCalled();
     });

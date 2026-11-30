@@ -24,15 +24,8 @@ export class ArgParser {
     const longFlag = parts.find(p => p.startsWith('--'));
     
     const hasValue = flags.includes('<') || flags.includes('[');
-    let name = longFlag ? longFlag.replace('--', '').replace(/\s*<.*>|\s*\[.*\]/, '') : shortFlag?.replace('-', '') || '';
+    const name = longFlag ? longFlag.replace('--', '').replace(/\s*<.*>|\s*\[.*\]/, '') : shortFlag?.replace('-', '') || '';
     const alias = shortFlag ? shortFlag.replace('-', '') : undefined;
-    
-    // Extract the placeholder (e.g., "<path>" from "--output <path>")
-    let placeholder = '';
-    const placeholderMatch = flags.match(/<[^>]+>|\[[^\]]+\]/);
-    if (placeholderMatch) {
-      placeholder = ' ' + placeholderMatch[0];
-    }
     
     // Store the original option name (including 'no-' prefix if present)
     this.addGlobalOption({
@@ -113,7 +106,7 @@ export class ArgParser {
     
     if (this.commands.size > 0) {
       lines.push('Commands:');
-      for (const [key, cmd] of this.commands) {
+      for (const cmd of this.commands.values()) {
         // Use cmd.name which has the full command string (e.g., "test <file>")
         lines.push(`  ${cmd.name.padEnd(25)} ${cmd.description || ''}`);
       }
@@ -127,8 +120,26 @@ export class ArgParser {
       command: '',
       args: [],
       options: {},
-      flags: new Set()
+      flags: new Set(),
+      unknownOptions: [],
+      errors: []
     };
+    // Options are stored under their declared name (e.g. 'dry-run') and, when
+    // different, under the camelCase form (e.g. 'dryRun'), so both lookups work.
+    const setOption = (name: string, value: any): void => {
+      result.options[name] = value;
+      const camelKey = this.toCamelCase(name);
+      if (camelKey !== name) result.options[camelKey] = value;
+    };
+    const takeValue = (name: string, option: OptionConfig, raw: string): void => {
+      const value = this.parseValue(raw, option.type);
+      if (option.type === 'number' && !Number.isFinite(parseFloat(raw))) {
+        result.errors!.push(`Option --${name} expects a number, got "${raw}"`);
+      }
+      setOption(name, value);
+    };
+    const looksLikeValue = (next: string | undefined, option: OptionConfig): boolean =>
+      next !== undefined && (!next.startsWith('-') || (option.type === 'number' && /^-\d/.test(next)));
 
     let i = 0;
     
@@ -166,7 +177,6 @@ export class ArgParser {
     }
 
     let stopParsing = false;
-    let collectingCommandArgs = !!result.command;
     
     while (i < args.length) {
       const arg = args[i];
@@ -195,16 +205,16 @@ export class ArgParser {
           const option = availableOptions.get(optionName);
           
           if (option) {
-            const camelKey = this.toCamelCase(optionName);
-            result.options[camelKey] = this.parseValue(value, option.type);
+            takeValue(optionName, option, value);
           } else {
+            result.unknownOptions!.push(`--${optionName}`);
             const camelKey = this.toCamelCase(optionName);
             result.options[camelKey] = value;
           }
         } else {
           // Handle negated options like --no-color
-          let optionKey = key;
-          let setValue = true;
+          const optionKey = key;
+          const setValue = true;
           
           if (key.startsWith('no-')) {
             const positiveKey = key.slice(3);
@@ -217,27 +227,37 @@ export class ArgParser {
               i++;
               continue;
             }
+
+            const positiveOption = availableOptions.get(positiveKey);
+            if (positiveOption && positiveOption.type === 'boolean') {
+              // --no-open for a declared boolean --open
+              setOption(positiveKey, false);
+              i++;
+              continue;
+            }
           }
           
           const option = availableOptions.get(optionKey);
           
           if (!option) {
-            // Unknown option - treat as argument
+            // Unknown option - kept as an argument for compatibility, but reported
+            // so callers can reject it instead of silently ignoring a typo.
+            result.unknownOptions!.push(arg);
             result.args.push(arg);
           } else {
             const camelKey = this.toCamelCase(optionKey);
             
             if (option.type === 'boolean') {
               result.flags.add(camelKey);
-              result.options[camelKey] = setValue;
-            } else if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
+              setOption(optionKey, setValue);
+            } else if (looksLikeValue(args[i + 1], option)) {
               i++;
-              const value = args[i];
-              result.options[camelKey] = this.parseValue(value, option.type);
+              takeValue(optionKey, option, args[i]);
             } else {
               // Missing value for option, treat as boolean
+              result.errors!.push(`Option --${optionKey} expects a value`);
               result.flags.add(camelKey);
-              result.options[camelKey] = true;
+              setOption(optionKey, true);
             }
           }
         }
@@ -248,15 +268,23 @@ export class ArgParser {
           const flag = flags[j];
           const fullName = this.aliases.get(flag) || flag;
           const option = availableOptions.get(fullName);
-          
-          if (option && option.type !== 'boolean' && j === flags.length - 1) {
-            if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-              i++;
-              result.options[fullName] = this.parseValue(args[i], option.type);
-            }
-          } else {
+
+          if (!option) {
+            result.unknownOptions!.push(`-${flag}`);
             result.flags.add(fullName);
             result.options[fullName] = true;
+          } else if (option.type !== 'boolean' && j === flags.length - 1) {
+            if (looksLikeValue(args[i + 1], option)) {
+              i++;
+              takeValue(fullName, option, args[i]);
+            } else {
+              result.errors!.push(`Option -${flag} (--${fullName}) expects a value`);
+            }
+          } else if (option.type !== 'boolean') {
+            result.errors!.push(`Option -${flag} (--${fullName}) expects a value`);
+          } else {
+            result.flags.add(fullName);
+            setOption(fullName, true);
           }
         }
       } else {
@@ -269,7 +297,7 @@ export class ArgParser {
 
     for (const [name, option] of availableOptions) {
       if (!(name in result.options) && option.default !== undefined) {
-        result.options[name] = option.default;
+        setOption(name, option.default);
       }
     }
 
@@ -281,9 +309,10 @@ export class ArgParser {
 
   private parseValue(value: string, type: 'string' | 'number' | 'boolean'): any {
     switch (type) {
-      case 'number':
+      case 'number': {
         const num = parseFloat(value);
         return isNaN(num) ? 0 : num;
+      }
       case 'boolean':
         return value.toLowerCase() !== 'false' && value !== '0';
       default:

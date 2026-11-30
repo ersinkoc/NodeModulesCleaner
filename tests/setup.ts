@@ -1,6 +1,8 @@
 import * as fs from 'fs/promises';
+import * as fsSync from 'fs';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const os: typeof import('os') = require('os');
 import * as path from 'path';
-import { fileURLToPath } from 'url';
 
 // Mock console methods during tests
 global.console = {
@@ -12,17 +14,21 @@ global.console = {
   debug: jest.fn()
 };
 
-// Create test fixtures directory
-export const TEST_FIXTURES_DIR = path.join(process.cwd(), 'test-fixtures-temp');
+// One private fixtures directory per test file (jest loads this module once per
+// file), so parallel workers never delete each other's fixtures.
+export const TEST_FIXTURES_DIR = fsSync.mkdtempSync(path.join(os.tmpdir(), 'nmc-test-'));
+// Code under test that uses os.tmpdir() (backups, temp files) writes inside the
+// fixtures too. (Changing process.env here would not reach the real os module.)
+jest.spyOn(os, 'tmpdir').mockReturnValue(TEST_FIXTURES_DIR);
 
 beforeAll(async () => {
-  // Create temporary test fixtures
   await fs.mkdir(TEST_FIXTURES_DIR, { recursive: true });
 });
 
 afterAll(async () => {
-  // Clean up test fixtures
+  // Clean up test fixtures (restore permissions first so read-only fixtures go too)
   try {
+    await restoreWritable(TEST_FIXTURES_DIR);
     await fs.rm(TEST_FIXTURES_DIR, { recursive: true, force: true });
   } catch (error) {
     // Ignore cleanup errors
@@ -100,4 +106,15 @@ export async function getDirectorySize(dirPath: string): Promise<number> {
   
   await calculateSize(dirPath);
   return totalSize;
+}
+
+async function restoreWritable(dir: string): Promise<void> {
+  try {
+    await fs.chmod(dir, 0o755);
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) await restoreWritable(path.join(dir, entry.name));
+    }
+  } catch {
+    // best effort
+  }
 }

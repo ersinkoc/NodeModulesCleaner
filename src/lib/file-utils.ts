@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { constants, Stats, Dirent, FSWatcher } from 'fs';
 
@@ -43,6 +44,15 @@ export class FileUtils {
   async getStats(filePath: string): Promise<Stats | null> {
     try {
       return await fs.stat(filePath);
+    } catch {
+      return null;
+    }
+  }
+
+  /** lstat that returns null instead of throwing; never follows a final symlink. */
+  async getLinkStats(filePath: string): Promise<Stats | null> {
+    try {
+      return await fs.lstat(filePath);
     } catch {
       return null;
     }
@@ -310,21 +320,13 @@ export class FileUtils {
   }
 
   async getTempDirectory(): Promise<string> {
-    const tmpDir = process.platform === 'win32' 
-      ? process.env.TEMP || process.env.TMP || 'C:\\Temp'
-      : '/tmp';
-    
-    const nmcTmpDir = path.join(tmpDir, 'nmc');
+    const nmcTmpDir = path.join(os.tmpdir(), 'nmc');
     await this.ensureDirectory(nmcTmpDir);
     return nmcTmpDir;
   }
   
   getTempDirectorySync(): string {
-    const tmpDir = process.platform === 'win32'
-      ? process.env.TEMP || process.env.TMP || 'C:\\Temp'
-      : '/tmp';
-
-    const nmcTmpDir = path.join(tmpDir, 'nmc');
+    const nmcTmpDir = path.join(os.tmpdir(), 'nmc');
 
     // Ensure directory exists synchronously
     try {
