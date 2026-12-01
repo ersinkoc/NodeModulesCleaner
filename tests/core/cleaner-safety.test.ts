@@ -154,7 +154,7 @@ describe('Cleaner deletion safety', () => {
     // homedir is redirected to a fixture, so a regression could only hit the fixture.
     const fakeHome = path.join(base, 'home');
     await fs.mkdir(fakeHome, { recursive: true });
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const spy = jest.spyOn(require('os') as typeof os, 'homedir').mockReturnValue(fakeHome);
     try {
       await expect(cleaner.deleteDirectory(fakeHome)).rejects.toThrow(/home directory/);

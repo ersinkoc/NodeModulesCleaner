@@ -78,7 +78,7 @@ describe('SizeCalculator correctness', () => {
       fsSync.mkdirSync(path.join(wide, `d${d}`), { recursive: true });
       for (let f = 0; f < 100; f++) fsSync.writeFileSync(path.join(wide, `d${d}`, `f${f}`), 'x');
     }
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fsp = require('fs/promises') as typeof fs;
     const realLstat = fsp.lstat.bind(fsp);
     let inFlight = 0;

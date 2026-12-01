@@ -330,7 +330,7 @@ describe('colors', () => {
       
       // Re-import to apply env change
       jest.resetModules();
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { colors: noColorInstance } = require('../../src/cli/colors');
       
       const result = noColorInstance.red('test');
@@ -342,7 +342,7 @@ describe('colors', () => {
       
       // Re-import to apply env change
       jest.resetModules();
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { colors: dumbTermInstance } = require('../../src/cli/colors');
       
       const result = dumbTermInstance.red('test');

@@ -3,7 +3,7 @@ import * as path from 'path';
 import { main, readVersion } from '../../src/cli/index';
 import { TEST_FIXTURES_DIR } from '../setup';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const pkg = require('../../package.json');
 
 const logged = () => (console.log as jest.Mock).mock.calls.map(c => c.join(' ')).join('\n');

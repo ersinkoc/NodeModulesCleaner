@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const os: typeof import('os') = require('os');
 import * as path from 'path';
 
