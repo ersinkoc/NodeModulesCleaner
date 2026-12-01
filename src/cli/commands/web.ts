@@ -1,4 +1,4 @@
-import { CommandHandler, ParsedArgs } from '../../types/index';
+import { type CommandHandler, type ParsedArgs } from '../../types/index';
 import { webServer } from '../../web/server';
 import { colors } from '../colors';
 import { spawn } from 'child_process';
@@ -29,8 +29,8 @@ export const webCommand: CommandHandler = {
     }
   ],
   execute: async (args: ParsedArgs) => {
-    const port = args.options.port ?? 3001;
-    const host = args.options.host || 'localhost';
+    const port = (args.options.port ?? 3001) as number;
+    const host = (args.options.host || 'localhost') as string;
     const shouldOpen = args.options.open !== false;
 
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
@@ -57,13 +57,16 @@ export const webCommand: CommandHandler = {
         openBrowser(url);
       }
 
-      process.on('SIGINT', async () => {
-        console.log('\n' + colors.yellow('Shutting down server...'));
-        await webServer.stop();
-        process.exit(0);
+      process.on('SIGINT', () => {
+        void (async () => {
+          console.log('\n' + colors.yellow('Shutting down server...'));
+          await webServer.stop();
+          process.exit(0);
+        })();
       });
 
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as NodeJS.ErrnoException;
       if (error.code === 'EADDRINUSE') {
         console.error(colors.error(`Port ${port} is already in use. Try a different port with --port`));
       } else {
@@ -82,7 +85,7 @@ function openBrowser(url: string): void {
     ['xdg-open', [url]];
 
   try {
-    const child = spawn(command as string, args as string[], { stdio: 'ignore', detached: true });
+    const child = spawn(command, args, { stdio: 'ignore', detached: true });
     child.on('error', () => {
       console.log(colors.gray('Could not open browser automatically'));
     });

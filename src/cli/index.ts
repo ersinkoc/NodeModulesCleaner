@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 import * as fs from 'fs';
 import * as path from 'path';
 import { argParser } from './arg-parser';
@@ -14,7 +12,7 @@ export const EXIT_USAGE = 2;
 
 export function readVersion(): string {
   const packageJsonPath = path.join(__dirname, '..', '..', 'package.json');
-  return JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8')).version;
+  return (JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8')) as { version: string }).version;
 }
 
 export function setupParser(): void {
@@ -43,7 +41,7 @@ export async function main(args: string[]): Promise<number> {
 
   const wantsHelp = args.includes('--help') || args.includes('-h');
 
-  if (args.length === 0 || (wantsHelp && !argParser.getCommand(args[0]))) {
+  if (args.length === 0 || (wantsHelp && !argParser.getCommand(args[0]!))) {
     argParser.showHelp();
     return 0;
   }
@@ -87,7 +85,8 @@ export async function main(args: string[]): Promise<number> {
     await command.execute(parsed);
     const code = process.exitCode;
     return typeof code === 'number' ? code : 0;
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as Error;
     console.error(colors.error(`Command failed: ${error.message}`));
     if (error.stack && process.env.DEBUG) {
       console.error(colors.gray(error.stack));
@@ -96,16 +95,4 @@ export async function main(args: string[]): Promise<number> {
   } finally {
     process.exitCode = previousExitCode;
   }
-}
-
-if (require.main === module) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error) => {
-      console.error(colors.error(`Fatal error: ${error.message}`));
-      process.exitCode = 1;
-    }
-  );
 }

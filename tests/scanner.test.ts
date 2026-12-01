@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { scanner } from '../src/core/scanner';
 import { fileUtils } from '../src/lib/file-utils';
 import * as path from 'path';
@@ -23,8 +24,8 @@ describe('Scanner', () => {
     const results = await scanner.scan(testDir, { maxDepth: 1 });
     
     if (results.length > 0) {
-      expect(results[0].size > 0).toBeTruthy();
-      expect(results[0].sizeFormatted).toContain('B');
+      expect(results[0]!.size > 0).toBeTruthy();
+      expect(results[0]!.sizeFormatted).toContain('B');
     }
   });
 
@@ -33,8 +34,8 @@ describe('Scanner', () => {
     const results = await scanner.scan(testDir, { maxDepth: 1 });
     
     if (results.length > 0) {
-      expect(Array.isArray(results[0].packages)).toBeTruthy();
-      expect(results[0].packageCount >= 0).toBeTruthy();
+      expect(Array.isArray(results[0]!.packages)).toBeTruthy();
+      expect(results[0]!.packageCount >= 0).toBeTruthy();
     }
   });
 

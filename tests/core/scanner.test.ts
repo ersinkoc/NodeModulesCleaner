@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach } from 'vitest';
 import { Scanner } from '../../src/core/scanner';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';
@@ -113,7 +114,7 @@ describe('Scanner', () => {
   describe('getPackages', () => {
     it('should extract package information correctly', async () => {
       const results = await scanner.scan(testProjectPath);
-      const packages = results[0].packages;
+      const packages = results[0]!.packages;
       
       expect(packages).toBeDefined();
       expect(packages.length).toBeGreaterThan(0);
@@ -144,7 +145,7 @@ describe('Scanner', () => {
       );
       
       const results = await scanner.scan(testProjectPath);
-      const packages = results[0].packages;
+      const packages = results[0]!.packages;
       
       const scopedPackage = packages.find(p => p.name === '@types/node');
       expect(scopedPackage).toBeDefined();
@@ -152,7 +153,7 @@ describe('Scanner', () => {
 
     it('should calculate package size', async () => {
       const results = await scanner.scan(testProjectPath);
-      const packages = results[0].packages;
+      const packages = results[0]!.packages;
       
       packages.forEach(pkg => {
         expect(pkg.size).toBeGreaterThan(0);
@@ -166,7 +167,7 @@ describe('Scanner', () => {
     it('should extract project name from package.json', async () => {
       const results = await scanner.scan(testProjectPath);
       
-      expect(results[0].projectName).toBe('test-scanner-test');
+      expect(results[0]!.projectName).toBe('test-scanner-test');
     });
 
     it('should fallback to directory name if no package.json', async () => {
@@ -176,7 +177,7 @@ describe('Scanner', () => {
       const results = await scanner.scan(noPackagePath);
       
       if (results.length > 0) {
-        expect(results[0].projectName).toBe('no-package');
+        expect(results[0]!.projectName).toBe('no-package');
       }
     });
   });

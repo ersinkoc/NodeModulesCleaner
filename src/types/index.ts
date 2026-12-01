@@ -1,3 +1,5 @@
+import type { IncomingMessage, ServerResponse } from 'http';
+
 export interface NodeModulesInfo {
   path: string;
   size: number;
@@ -61,10 +63,13 @@ export interface Statistics {
   oldestNodeModules: NodeModulesInfo[];
 }
 
+/** Value of a parsed command-line option (a string, number or boolean by its declared type). */
+export type OptionValue = string | number | boolean | undefined;
+
 export interface ParsedArgs {
   command: string;
   args: string[];
-  options: Record<string, any>;
+  options: Record<string, OptionValue>;
   flags: Set<string>;
   /** Options that no registered command or global option declares. */
   unknownOptions?: string[];
@@ -84,16 +89,44 @@ export interface OptionConfig {
   alias?: string;
   type: 'string' | 'number' | 'boolean';
   description: string;
-  default?: any;
+  default?: OptionValue;
+  /** Flags as written for ArgParser.option() (e.g. "-p, --port <n>"), shown in help. */
+  flags?: string;
+}
+
+/** Request passed to web route handlers (see Router.handle). */
+export interface RouteRequest extends IncomingMessage {
+  params: Record<string, string>;
+  query: Record<string, string>;
+  /** Parsed JSON or form body, the raw text of other bodies, or null when empty. */
+  body: unknown;
+}
+
+export interface CookieOptions {
+  maxAge?: number;
+  path?: string;
+  domain?: string;
+  secure?: boolean;
+  httpOnly?: boolean;
+  sameSite?: string;
+}
+
+/** Response passed to web route handlers (see Router.enhanceResponse). */
+export interface RouteResponse extends ServerResponse {
+  status(code: number): RouteResponse;
+  json(data: unknown): RouteResponse;
+  send(data: string): RouteResponse;
+  redirect(url: string): RouteResponse;
+  setCookie(name: string, value: string, options?: CookieOptions): RouteResponse;
 }
 
 export interface RouteHandler {
-  (req: any, res: any): void | Promise<void>;
+  (req: RouteRequest, res: RouteResponse): void | Promise<void>;
 }
 
 export interface SSEClient {
   id: string;
-  response: any;
+  response: ServerResponse;
 }
 
 export interface ChartData {
@@ -111,7 +144,7 @@ export interface Column {
   header: string;
   width?: number;
   align?: 'left' | 'center' | 'right';
-  formatter?: (value: any) => string;
+  formatter?: (value: unknown) => string;
 }
 
 export type ProgressCallback = (current: number, total: number, message?: string) => void;

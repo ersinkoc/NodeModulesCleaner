@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { constants, Stats, Dirent, FSWatcher } from 'fs';
+import { constants, type Stats, type Dirent, type FSWatcher } from 'fs';
 
 export class FileUtils {
   async exists(filePath: string): Promise<boolean> {
@@ -98,8 +98,8 @@ export class FileUtils {
   async moveDirectory(src: string, dest: string): Promise<void> {
     try {
       await fs.rename(src, dest);
-    } catch (error: any) {
-      if (error.code === 'EXDEV') {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EXDEV') {
         await this.copyDirectory(src, dest);
         await this.removeDirectory(src);
       } else {
@@ -111,8 +111,8 @@ export class FileUtils {
   async ensureDirectory(dirPath: string): Promise<void> {
     try {
       await fs.mkdir(dirPath, { recursive: true });
-    } catch (error: any) {
-      if (error.code !== 'EEXIST') {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         throw error;
       }
     }
@@ -150,12 +150,12 @@ export class FileUtils {
     await fs.appendFile(filePath, content);
   }
 
-  async readJson(filePath: string): Promise<any> {
+  async readJson<T = unknown>(filePath: string): Promise<T> {
     const content = await this.readFile(filePath);
-    return JSON.parse(content);
+    return JSON.parse(content) as T;
   }
 
-  async writeJson(filePath: string, data: any, indent: number = 2): Promise<void> {
+  async writeJson(filePath: string, data: unknown, indent: number = 2): Promise<void> {
     const content = JSON.stringify(data, null, indent);
     await this.writeFile(filePath, content);
   }
@@ -202,8 +202,8 @@ export class FileUtils {
   async deleteFile(filePath: string): Promise<void> {
     try {
       await fs.unlink(filePath);
-    } catch (error: any) {
-      if (error.code !== 'ENOENT') {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         throw error;
       }
     }
@@ -224,8 +224,8 @@ export class FileUtils {
   async moveFile(src: string, dest: string): Promise<void> {
     try {
       await fs.rename(src, dest);
-    } catch (error: any) {
-      if (error.code === 'EXDEV') {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EXDEV') {
         await fs.copyFile(src, dest);
         await fs.unlink(src);
       } else {
@@ -238,7 +238,7 @@ export class FileUtils {
     return await this.readDirectory(dirPath);
   }
 
-  async getFileStats(filePath: string): Promise<any> {
+  async getFileStats(filePath: string): Promise<Stats | null> {
     const stats = await this.getStats(filePath);
     return stats;
   }
@@ -331,8 +331,8 @@ export class FileUtils {
     // Ensure directory exists synchronously
     try {
       fsSync.mkdirSync(nmcTmpDir, { recursive: true });
-    } catch (error: any) {
-      if (error.code !== 'EEXIST') {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         console.error('Failed to create temp directory:', error);
       }
     }

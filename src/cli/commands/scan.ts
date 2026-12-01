@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { CommandHandler, ParsedArgs } from '../../types/index';
+import { type CommandHandler, type NodeModulesInfo, type ParsedArgs } from '../../types/index';
 import { scanner } from '../../core/scanner';
 import { colors } from '../colors';
 import { spinner } from '../spinner';
@@ -71,8 +71,8 @@ export const scanCommand: CommandHandler = {
         ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
         : [];
       let results = await scanner.scan(absolutePath, {
-        maxDepth: args.options.depth,
-        includeHidden: args.options.hidden,
+        maxDepth: args.options.depth as number | undefined,
+        includeHidden: args.options.hidden as boolean | undefined,
         parallel: true,
         ...(excludePaths.length > 0 ? { excludePaths } : {})
       });
@@ -136,13 +136,13 @@ export const scanCommand: CommandHandler = {
       }
     } catch (error) {
       if (!json) spinner.fail('Scan failed');
-      console.error(colors.error(`Error: ${error}`));
+      console.error(colors.error(`Error: ${String(error)}`));
       process.exitCode = 1;
     }
   }
 };
 
-function displayResults(results: any[]): void {
+function displayResults(results: NodeModulesInfo[]): void {
   console.log('');
   
   const tableData = results.slice(0, 20).map(r => ({
@@ -184,10 +184,10 @@ function truncatePath(filePath: string, maxLength: number): string {
   if (filePath.length <= maxLength) return filePath;
   
   const parts = filePath.split(path.sep);
-  let result = parts[parts.length - 1];
+  let result = parts[parts.length - 1]!;
   
   for (let i = parts.length - 2; i >= 0; i--) {
-    const newResult = path.join(parts[i], result);
+    const newResult = path.join(parts[i]!, result);
     if (newResult.length > maxLength - 3) {
       return '...' + path.sep + result;
     }

@@ -1,7 +1,7 @@
 import * as path from 'path';
-import { CommandHandler, NodeModulesInfo, ParsedArgs } from '../../types/index';
+import { type CommandHandler, type NodeModulesInfo, type ParsedArgs } from '../../types/index';
 import { scanner } from '../../core/scanner';
-import { cleaner, CleanResult } from '../../core/cleaner';
+import { cleaner, type CleanResult } from '../../core/cleaner';
 import { deletionBlockedReason, isFilesystemRoot, isHomeDirectory } from '../../core/safety';
 import { analyzer } from '../../core/analyzer';
 import { colors } from '../colors';
@@ -98,8 +98,8 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
   const opts = args.options;
   const dryRun = Boolean(opts['dry-run']);
   const force = Boolean(opts.force);
-  const age = opts.age ?? opts['older-than'];
-  const size = opts.size ?? opts['larger-than'];
+  const age = (opts.age ?? opts['older-than']) as number | undefined;
+  const size = (opts.size ?? opts['larger-than']) as number | undefined;
 
   for (const [name, value] of [['age', age], ['size', size]] as const) {
     if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
@@ -134,7 +134,7 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
   for (const root of roots) {
     const found = await scanner.scan(root, {
       parallel: true,
-      maxDepth: opts.depth,
+      maxDepth: opts.depth as number | undefined,
       ...(excludePaths.length > 0 ? { excludePaths } : {})
     });
     for (const info of found) byPath.set(path.resolve(info.path), info);
@@ -273,7 +273,7 @@ async function interactiveSelection(results: NodeModulesInfo[]): Promise<NodeMod
   
   return selected.map(choice => {
     const index = choices.indexOf(choice);
-    return results[index];
+    return results[index]!;
   });
 }
 

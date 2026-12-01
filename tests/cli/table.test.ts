@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Table } from '../../src/cli/table';
 
 describe('Table', () => {
@@ -7,12 +8,12 @@ describe('Table', () => {
   beforeEach(() => {
     // Mock process.stdout.write to capture output
     originalWrite = process.stdout.write;
-    process.stdout.write = jest.fn((str: string | Uint8Array) => {
+    process.stdout.write = vi.fn((str: string | Uint8Array) => {
       if (typeof str === 'string') {
         writeOutput.push(str);
       }
       return true;
-    }) as any;
+    });
     
     writeOutput = [];
   });
@@ -136,7 +137,7 @@ describe('Table', () => {
       // All rows should have same width
       const lines = output.split('\n').filter(l => l.includes('│'));
       if (lines.length > 0) {
-        const firstLineLength = lines[0].length;
+        const firstLineLength = lines[0]!.length;
         lines.forEach(line => {
           expect(line.length).toBeCloseTo(firstLineLength, 5);
         });
@@ -384,7 +385,7 @@ describe('Table', () => {
     });
 
     it('should not output to console', () => {
-      const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       
       const table = new Table(['Col']);
       table.addRow(['Val']);

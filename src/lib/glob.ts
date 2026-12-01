@@ -1,10 +1,20 @@
 import * as path from 'path';
 import * as fs from 'fs/promises';
 
+/** Options of Glob.match() and Glob.isMatch(). */
+interface GlobOptions {
+  /** Match entries whose name starts with a dot. */
+  dot?: boolean;
+  /** Case-insensitive matching. */
+  nocase?: boolean;
+  /** Other options are accepted and ignored. */
+  [option: string]: unknown;
+}
+
 export class Glob {
   private cache = new Map<string, RegExp>();
 
-  async match(pattern: string | string[], dirPath: string, options?: any): Promise<string[]> {
+  async match(pattern: string | string[], dirPath: string, options?: GlobOptions): Promise<string[]> {
     if (Array.isArray(pattern)) {
       return this.matchMultiple(pattern, dirPath, options);
     }
@@ -21,7 +31,7 @@ export class Glob {
     return Array.from(allMatches);
   }
 
-  private async matchMultiple(patterns: string[], dirPath: string, options?: any): Promise<string[]> {
+  private async matchMultiple(patterns: string[], dirPath: string, options?: GlobOptions): Promise<string[]> {
     const includes: string[] = [];
     const excludes: string[] = [];
     
@@ -48,7 +58,7 @@ export class Glob {
     return Array.from(allMatches);
   }
 
-  private async matchSingle(pattern: string, dirPath: string, options?: any): Promise<string[]> {
+  private async matchSingle(pattern: string, dirPath: string, options?: GlobOptions): Promise<string[]> {
     const results: string[] = [];
     const regex = this.patternToRegex(pattern);
     const isDirectoryPattern = pattern.endsWith('/');
@@ -98,7 +108,7 @@ export class Glob {
     return results;
   }
 
-  isMatch(filePath: string, pattern: string | string[], options?: any): boolean {
+  isMatch(filePath: string, pattern: string | string[], options?: GlobOptions): boolean {
     if (Array.isArray(pattern)) {
       const includes = pattern.filter(p => !p.startsWith('!'));
       const excludes = pattern.filter(p => p.startsWith('!')).map(p => p.slice(1));
@@ -153,7 +163,7 @@ export class Glob {
     if (expandedPattern.includes('{') && expandedPattern.includes('}') && !expandedPattern.includes('__ESCAPED_')) {
       const braceMatch = expandedPattern.match(/\{([^}]+)\}/);
       if (braceMatch) {
-        const options = braceMatch[1].split(',');
+        const options = braceMatch[1]!.split(',');
         // Use placeholder that won't be escaped
         expandedPattern = expandedPattern.replace(braceMatch[0], `__BRACE_START__${options.join('__BRACE_OR__')}__BRACE_END__`);
       }
@@ -285,7 +295,7 @@ export class Glob {
     let baseIndex = 0;
 
     for (let i = 0; i < parts.length; i++) {
-      if (this.isGlobPattern(parts[i])) {
+      if (this.isGlobPattern(parts[i]!)) {
         baseIndex = i;
         break;
       }
@@ -302,8 +312,8 @@ export class Glob {
     const numericRange = pattern.match(/\{(\d+)\.\.(\d+)\}/);
     if (numericRange) {
       const results: string[] = [];
-      const start = parseInt(numericRange[1]);
-      const end = parseInt(numericRange[2]);
+      const start = parseInt(numericRange[1]!);
+      const end = parseInt(numericRange[2]!);
       for (let i = start; i <= end; i++) {
         results.push(pattern.replace(numericRange[0], String(i)));
       }
@@ -313,8 +323,8 @@ export class Glob {
     const charRange = pattern.match(/\{([a-z])\.\.([a-z])\}/i);
     if (charRange) {
       const results: string[] = [];
-      const start = charRange[1].charCodeAt(0);
-      const end = charRange[2].charCodeAt(0);
+      const start = charRange[1]!.charCodeAt(0);
+      const end = charRange[2]!.charCodeAt(0);
       for (let i = start; i <= end; i++) {
         results.push(pattern.replace(charRange[0], String.fromCharCode(i)));
       }
@@ -342,7 +352,7 @@ export class Glob {
       .replace(/\|/g, '\\|');
   }
 
-  isValidPattern(pattern: any): boolean {
+  isValidPattern(pattern: unknown): boolean {
     if (!pattern || typeof pattern !== 'string') {
       return false;
     }
@@ -357,7 +367,7 @@ export class Glob {
     }
 
     const [full, inner] = match;
-    const options = inner.split(',');
+    const options = inner!.split(',');
     const results: string[] = [];
 
     for (const option of options) {

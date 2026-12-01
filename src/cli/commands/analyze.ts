@@ -1,7 +1,7 @@
 import * as path from 'path';
-import { CommandHandler, ParsedArgs } from '../../types/index';
+import { type CommandHandler, type ParsedArgs } from '../../types/index';
 import { scanner } from '../../core/scanner';
-import { analyzer } from '../../core/analyzer';
+import { analyzer, type Analyzer } from '../../core/analyzer';
 import { colors } from '../colors';
 import { spinner } from '../spinner';
 import { createTable } from '../table';
@@ -81,17 +81,17 @@ export const analyzeCommand: CommandHandler = {
         ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
         : [];
       const scanResults = await scanner.scan(absolutePath, {
-        maxDepth: args.options.depth,
+        maxDepth: args.options.depth as number | undefined,
         parallel: true,
         ...(excludePaths.length > 0 ? { excludePaths } : {})
       });
 
       if (!json) spinner.update('Analyzing results...');
 
-      const sizeThresholdMB = args.options['min-size'] ?? args.options['size-threshold'] ?? 0;
+      const sizeThresholdMB = (args.options['min-size'] ?? args.options['size-threshold'] ?? 0) as number;
       const analysis = await analyzer.analyze(scanResults, {
         sizeThreshold: sizeThresholdMB * 1024 * 1024,
-        ageThreshold: args.options['age-threshold'] || 0,
+        ageThreshold: (args.options['age-threshold'] || 0) as number,
         findDuplicates: args.options.duplicates !== false || args.options['find-duplicates'] === true
       });
 
@@ -124,19 +124,19 @@ export const analyzeCommand: CommandHandler = {
 
       if (args.options.report) {
         const report = analyzer.generateReport(analysis.results, analysis.statistics);
-        await fileUtils.writeFile(args.options.report, report);
+        await fileUtils.writeFile(args.options.report as string, report);
         console.log(colors.success(`\nReport saved to: ${args.options.report}`));
       }
 
     } catch (error) {
       if (!json) spinner.fail('Analysis failed');
-      console.error(colors.error(`Error: ${error}`));
+      console.error(colors.error(`Error: ${String(error)}`));
       process.exitCode = 1;
     }
   }
 };
 
-function displayAnalysis(analysis: any): void {
+function displayAnalysis(analysis: Awaited<ReturnType<Analyzer['analyze']>>): void {
   const { statistics, duplicates } = analysis;
 
   console.log('\n' + colors.bold('Statistics:'));
@@ -147,7 +147,7 @@ function displayAnalysis(analysis: any): void {
 
   if (statistics.largestNodeModules.length > 0) {
     console.log('\n' + colors.bold('Largest node_modules:'));
-    const tableData = statistics.largestNodeModules.slice(0, 5).map((nm: any) => ({
+    const tableData = statistics.largestNodeModules.slice(0, 5).map((nm) => ({
       project: nm.projectName || path.basename(nm.projectPath),
       size: nm.sizeFormatted,
       packages: nm.packageCount,
@@ -198,10 +198,10 @@ function truncatePath(filePath: string, maxLength: number): string {
   if (filePath.length <= maxLength) return filePath;
   
   const parts = filePath.split(path.sep);
-  let result = parts[parts.length - 1];
+  let result = parts[parts.length - 1]!;
   
   for (let i = parts.length - 2; i >= 0; i--) {
-    const newResult = path.join(parts[i], result);
+    const newResult = path.join(parts[i]!, result);
     if (newResult.length > maxLength - 3) {
       return '...' + path.sep + result;
     }

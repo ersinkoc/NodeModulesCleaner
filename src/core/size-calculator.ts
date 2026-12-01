@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { ProgressCallback } from '../types/index';
+import { type Dirent } from 'fs';
+import { type ProgressCallback } from '../types/index';
 
 export class SizeCalculator {
   private cache = new Map<string, { size: number; timestamp: number }>();
@@ -54,7 +55,7 @@ export class SizeCalculator {
           active++;
           const file = pendingFiles.pop();
           const task = file !== undefined ? this.statEntry(file) : this.readDir(pendingDirs.pop()!);
-          task.then((outcome) => {
+          void task.then((outcome) => {
             if (outcome.kind === 'error') {
               errors++;
             } else if (outcome.kind === 'size') {
@@ -110,7 +111,7 @@ export class SizeCalculator {
   }
 
   private async readDir(dir: string): Promise<
-    { kind: 'dir'; dir: string; entries: import('fs').Dirent[] } | { kind: 'error' }
+    { kind: 'dir'; dir: string; entries: Dirent[] } | { kind: 'error' }
   > {
     try {
       return { kind: 'dir', dir, entries: await fs.readdir(dir, { withFileTypes: true }) };
@@ -129,7 +130,6 @@ export class SizeCalculator {
   ): Promise<number> {
     let processedFiles = 0;
     let totalFiles = 0;
-    let totalSize = 0;
 
     const countFiles = async (dir: string): Promise<number> => {
       let count = 0;
@@ -173,7 +173,7 @@ export class SizeCalculator {
       return size;
     };
 
-    totalSize = await processDirectory(dirPath);
+    const totalSize = await processDirectory(dirPath);
     callback(totalFiles, totalFiles, 'Complete');
 
     return totalSize;
@@ -231,6 +231,7 @@ export class SizeCalculator {
     return `${(bytes / Math.pow(k, i + 1)).toFixed(2)} ${sizes[i]}`;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
   async getSizeDetails(dirPath: string, _filter?: string | { exclude?: string[] }): Promise<any> {
     const stats = await this.getDirectoryStats(dirPath);
     return {
@@ -242,6 +243,7 @@ export class SizeCalculator {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
   async compareDirectories(dir1: string, dir2: string): Promise<any> {
     const size1 = await this.calculateDirSize(dir1);
     const size2 = await this.calculateDirSize(dir2);
@@ -256,6 +258,7 @@ export class SizeCalculator {
     return await this.calculateDirSize(packagePath);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
   async getDiskUsage(dirPath: string): Promise<any> {
     const size = await this.calculateDirSize(dirPath);
     const total = 1000000000; // Mock 1GB for testing
@@ -271,6 +274,7 @@ export class SizeCalculator {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
   async analyzeGrowth(dirPath: string): Promise<any> {
     const currentSize = await this.calculateDirSize(dirPath);
     const stats = await this.getDirectoryStats(dirPath);

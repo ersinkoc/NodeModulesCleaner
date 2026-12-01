@@ -1,5 +1,5 @@
-import { IncomingMessage, ServerResponse } from 'http';
-import { RouteHandler } from '../types/index';
+import { type IncomingMessage, type ServerResponse } from 'http';
+import { type CookieOptions, type RouteHandler, type RouteResponse } from '../types/index';
 
 interface Route {
   method: string;
@@ -16,7 +16,7 @@ export class Router {
     const params: string[] = [];
     const pattern = path
       .replace(/\//g, '\\/')
-      .replace(/:(\w+)/g, (_, param) => {
+      .replace(/:(\w+)/g, (_, param: string) => {
         params.push(param);
         return '([^/]+)';
       })
@@ -49,7 +49,7 @@ export class Router {
         
         if (route.params) {
           route.params.forEach((param, index) => {
-            params[param] = match[index + 1];
+            params[param] = match[index + 1]!;
           });
         }
 
@@ -150,13 +150,13 @@ export class Router {
     return types[ext] || 'application/octet-stream';
   }
 
-  private async parseBody(req: IncomingMessage): Promise<any> {
+  private async parseBody(req: IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
       let body = '';
       const maxSize = 10 * 1024 * 1024; // 10MB max request size
       let size = 0;
 
-      req.on('data', chunk => {
+      req.on('data', (chunk: Buffer) => {
         size += chunk.length;
 
         // Prevent DoS attacks with huge requests
@@ -196,15 +196,15 @@ export class Router {
     });
   }
 
-  private enhanceResponse(res: ServerResponse): any {
-    const enhanced = res as any;
+  private enhanceResponse(res: ServerResponse): RouteResponse {
+    const enhanced = res as RouteResponse;
     
     enhanced.status = (code: number) => {
       res.statusCode = code;
       return enhanced;
     };
     
-    enhanced.json = (data: any) => {
+    enhanced.json = (data: unknown) => {
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(data));
       return enhanced;
@@ -222,7 +222,7 @@ export class Router {
       return enhanced;
     };
     
-    enhanced.setCookie = (name: string, value: string, options?: any) => {
+    enhanced.setCookie = (name: string, value: string, options?: CookieOptions) => {
       // Set secure defaults to prevent XSS/CSRF attacks
       const opts = {
         path: '/',

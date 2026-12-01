@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import { execSync } from 'child_process';
-import { NodeModulesInfo, CleanOptions } from '../types/index';
+import { type NodeModulesInfo, type CleanOptions } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { colors } from '../cli/colors';
 import { sizeCalculator } from './size-calculator';
@@ -117,10 +117,11 @@ export class Cleaner {
         cleaned.push(targetPath);
         console.log(colors.success(`${isLink ? 'Unlinked' : 'Deleted'}: ${targetPath}`));
         console.log(colors.gray(`  Freed: ${sizeFormatted}`));
-      } catch (error: any) {
+      } catch (caught) {
+        const error = caught as NodeJS.ErrnoException | undefined;
         const partial = deleting && (await fileUtils.getLinkStats(targetPath)) ? ' (partially deleted)' : '';
         const what = deleting ? `Failed to delete${partial}` : 'Failed before deletion';
-        fail(`${what}: ${error && error.code ? `${error.code} ${error.path || ''}`.trim() : error}`);
+        fail(`${what}: ${error && error.code ? `${error.code} ${error.path || ''}`.trim() : String(error)}`);
       }
     }
 
@@ -295,6 +296,7 @@ export class Cleaner {
     return { valid: true };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
   async cleanFromInfo(infos: NodeModulesInfo[]): Promise<any> {
     return this.clean(infos);
   }
@@ -338,7 +340,7 @@ export class Cleaner {
         }
       } catch (error) {
         failed.push(projectPath);
-        errors.push(`Failed to delete lock file in ${projectPath}: ${error}`);
+        errors.push(`Failed to delete lock file in ${projectPath}: ${String(error)}`);
       }
     }
     
@@ -359,28 +361,30 @@ export class Cleaner {
         }
       } catch (error) {
         failed.push(projectPath);
-        errors.push(`Failed to delete lock file in ${projectPath}: ${error}`);
+        errors.push(`Failed to delete lock file in ${projectPath}: ${String(error)}`);
       }
     }
     
     return { cleaned, failed, deletedCount: cleaned.length, errors };
   }
   
+  // eslint-disable-next-line @typescript-eslint/require-await -- public async API around a synchronous command
   async cleanNpmCache(): Promise<{ success: boolean; message: string; sizeFreed?: number }> {
     try {
       execSync('npm cache clean --force', { stdio: 'pipe' });
       return { success: true, message: 'NPM cache cleaned successfully', sizeFreed: 0 };
     } catch (error) {
-      return { success: false, message: `Failed to clean NPM cache: ${error}`, sizeFreed: 0 };
+      return { success: false, message: `Failed to clean NPM cache: ${String(error)}`, sizeFreed: 0 };
     }
   }
   
+  // eslint-disable-next-line @typescript-eslint/require-await -- public async API around a synchronous command
   async cleanYarnCache(): Promise<{ success: boolean; message: string; sizeFreed?: number }> {
     try {
       execSync('yarn cache clean', { stdio: 'pipe' });
       return { success: true, message: 'Yarn cache cleaned successfully', sizeFreed: 0 };
     } catch (error) {
-      return { success: false, message: `Failed to clean Yarn cache: ${error}`, sizeFreed: 0 };
+      return { success: false, message: `Failed to clean Yarn cache: ${String(error)}`, sizeFreed: 0 };
     }
   }
   

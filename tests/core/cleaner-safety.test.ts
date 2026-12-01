@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
 import * as os from 'os';
@@ -140,7 +141,7 @@ describe('Cleaner deletion safety', () => {
   it('does not delete when the backup fails', async () => {
     const project = await createTestProject(path.relative(TEST_FIXTURES_DIR, path.join(base, 'bk')), ['a']);
     const target = path.join(project, 'node_modules');
-    const spy = jest.spyOn(cleaner, 'backup').mockRejectedValue(new Error('disk full'));
+    const spy = vi.spyOn(cleaner, 'backup').mockRejectedValue(new Error('disk full'));
 
     const result = await cleaner.clean([target], { backup: true });
 
@@ -154,8 +155,7 @@ describe('Cleaner deletion safety', () => {
     // homedir is redirected to a fixture, so a regression could only hit the fixture.
     const fakeHome = path.join(base, 'home');
     await fs.mkdir(fakeHome, { recursive: true });
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const spy = jest.spyOn(require('os') as typeof os, 'homedir').mockReturnValue(fakeHome);
+    const spy = vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
     try {
       await expect(cleaner.deleteDirectory(fakeHome)).rejects.toThrow(/home directory/);
       await expect(cleaner.restore(path.join(base, 'nothing'), fakeHome)).rejects.toThrow();

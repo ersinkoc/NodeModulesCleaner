@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The package is now `"type": "module"` and built with tsup. The library ships as
+  `dist/index.js` (ESM, with `dist/index.d.ts`) and `dist/index.cjs` (CommonJS, with
+  `dist/index.d.cts`); `main` is `./dist/index.cjs`, `module` `./dist/index.js`,
+  `types` `./dist/index.d.cts`. `require('@oxog/nmc')` exposes the same named exports
+  as before. `import` now loads a native ESM build with the same named exports and a
+  default export holding the same API (in 1.x an ESM default import received the
+  CommonJS `module.exports`), so `import nmc from '@oxog/nmc'` keeps working. ESM and
+  CommonJS consumers now get separate module instances (separate `scanner`/`cleaner`
+  singletons) if one process loads both.
+- The `nmc` executable keeps its path (`dist/cli/index.js`) and is now a single ESM
+  file. The per-module files under `dist/` (`dist/core/*.js`, `dist/cli/*.js`, …) are
+  no longer shipped; they were never reachable through the `exports` map.
+- Node.js 18 or newer is required (`engines` was `>=16.0.0`; Node 16 is end-of-life
+  and no longer tested).
+- `"sideEffects": false` is declared.
+- The build runs on `prepack` instead of `prepare`, so installing the package from a
+  git URL no longer builds it.
+
+### Internal
+- Tests run on vitest 4 instead of jest (every test kept, coverage thresholds
+  unchanged); lint is ESLint 10 with typescript-eslint recommended-type-checked and the
+  sources are type-checked with `strict` and `noUncheckedIndexedAccess`; tooling follows
+  the shared @oxog standard (managed CI, Trusted Publishing release workflow,
+  packed-archive checks with publint and Are The Types Wrong).
+- Internal web/CLI types (`ParsedArgs` options, route request/response, table rows)
+  are typed instead of `any`; emitted code is unchanged apart from catch-variable
+  renames, `String(error)` in messages and an explicit `void` on an internal promise.
+- Tests mock `os.tmpdir()` for the whole run (fixtures live in a private temp
+  directory) and never run the real `npm`/`yarn cache clean`.
+- The scripts in `scripts/` are CommonJS and were renamed to `.cjs`.
+- Tooling: adopted oxog-standard.
+
 ## [1.1.0] - 2026-11-30
 
 This release includes the unreleased fixes committed after 1.0.1 (for example: the

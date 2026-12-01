@@ -1,9 +1,9 @@
 import { 
-  NodeModulesInfo, 
-  DuplicatePackage, 
-  DuplicateReport, 
-  Statistics,
-  AnalyzeOptions 
+  type NodeModulesInfo, 
+  type DuplicatePackage, 
+  type DuplicateReport, 
+  type Statistics,
+  type AnalyzeOptions 
 } from '../types/index';
 
 export class Analyzer {
@@ -46,6 +46,7 @@ export class Analyzer {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- public async API
   async analyzeDuplicates(results: NodeModulesInfo[]): Promise<DuplicateReport> {
     const packageMap = new Map<string, {
       versions: Set<string>;

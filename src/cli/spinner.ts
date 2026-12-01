@@ -26,7 +26,7 @@ export class Spinner {
     this.currentFrame = 0;
     
     if (!this.isEnabled) {
-      const output = `${colors.cyan(this.frames[0])} ${this.text}`;
+      const output = `${colors.cyan(this.frames[0]!)} ${this.text}`;
       process.stdout.write(output);
       return;
     }
@@ -45,7 +45,7 @@ export class Spinner {
   }
 
   private render(): void {
-    const frame = this.frames[this.currentFrame];
+    const frame = this.frames[this.currentFrame]!;
     const output = `${colors.cyan(frame)} ${this.text}`;
     
     if (this.stream && this.stream.clearLine) {

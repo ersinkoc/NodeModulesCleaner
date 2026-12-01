@@ -1,25 +1,37 @@
+import { beforeAll, afterAll, vi } from 'vitest';
 import * as fs from 'fs/promises';
-import * as fsSync from 'fs';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const os: typeof import('os') = require('os');
+import * as os from 'os';
 import * as path from 'path';
+
+// One private fixtures directory per test file (vitest runs this setup file once per
+// test file), so parallel workers never delete each other's fixtures. Code under test
+// that uses os.tmpdir() (backups, temp files) writes inside the fixtures too: the os
+// module itself is replaced, since the ESM namespace of a builtin cannot be spied on.
+const fixtures = vi.hoisted(() => ({ dir: '' }));
+vi.mock('os', async (importOriginal) => {
+  const actual = await importOriginal<typeof os>();
+  const { mkdtempSync } = await import('fs');
+  const { join } = await import('path');
+  fixtures.dir ||= mkdtempSync(join(actual.tmpdir(), 'nmc-test-'));
+  const tmpdir = (): string => fixtures.dir;
+  return { ...actual, tmpdir, default: { ...actual, tmpdir } };
+});
 
 // Mock console methods during tests
 global.console = {
   ...console,
-  log: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn()
+  log: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn()
 };
 
-// One private fixtures directory per test file (jest loads this module once per
-// file), so parallel workers never delete each other's fixtures.
-export const TEST_FIXTURES_DIR = fsSync.mkdtempSync(path.join(os.tmpdir(), 'nmc-test-'));
-// Code under test that uses os.tmpdir() (backups, temp files) writes inside the
-// fixtures too. (Changing process.env here would not reach the real os module.)
-jest.spyOn(os, 'tmpdir').mockReturnValue(TEST_FIXTURES_DIR);
+export const TEST_FIXTURES_DIR = os.tmpdir();
+// afterAll deletes this directory: never let it be the real temp directory.
+if (!path.basename(TEST_FIXTURES_DIR).startsWith('nmc-test-')) {
+  throw new Error(`os.tmpdir() is not mocked (${TEST_FIXTURES_DIR}); refusing to run tests`);
+}
 
 beforeAll(async () => {
   await fs.mkdir(TEST_FIXTURES_DIR, { recursive: true });

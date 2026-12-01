@@ -1,7 +1,8 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { Prompt } from '../../src/cli/prompt';
 import * as readline from 'readline';
 
-jest.mock('readline');
+vi.mock('readline');
 
 // The original suite in this file described a different prompt API (comma lists,
 // '*', password masking) and had been disabled with describe.skip. These tests
@@ -18,7 +19,7 @@ describe('prompt', () => {
     answers = [];
     questions = [];
     closed = 0;
-    (readline.createInterface as jest.Mock).mockImplementation(() => ({
+    (readline.createInterface as Mock).mockImplementation(() => ({
       question: (q: string, cb: (a: string) => void) => {
         questions.push(q);
         cb(answers.shift() ?? '');
@@ -30,7 +31,7 @@ describe('prompt', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('ask/text', () => {
@@ -51,7 +52,7 @@ describe('prompt', () => {
       ['no', false],
       ['maybe', false]
     ])('answer %p -> %p', async (answer, expected) => {
-      answers.push(answer as string);
+      answers.push(answer);
       await expect(prompt.confirm('Delete?')).resolves.toBe(expected);
     });
 

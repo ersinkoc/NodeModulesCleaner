@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ArgParser } from '../../src/cli/arg-parser';
 
 // parse() only parses; running the matched command is the caller's job.
@@ -72,7 +73,7 @@ describe('ArgParser', () => {
 
   describe('command', () => {
     it('should register command', async () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       parser.command('test <arg>', 'Test command', handler);
       
       await run(parser, ['node', 'script', 'test', 'value']);
@@ -81,7 +82,7 @@ describe('ArgParser', () => {
     });
 
     it('should handle command with multiple arguments', async () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       parser.command('deploy <env> <version>', 'Deploy command', handler);
       
       await run(parser, ['node', 'script', 'deploy', 'prod', 'v1.0.0']);
@@ -90,7 +91,7 @@ describe('ArgParser', () => {
     });
 
     it('should handle optional command arguments', async () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       parser.command('init [name]', 'Init command', handler);
       
       await run(parser, ['node', 'script', 'init']);
@@ -99,7 +100,7 @@ describe('ArgParser', () => {
     });
 
     it('should pass options to command handler', async () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       parser.option('-v, --verbose', 'Verbose');
       parser.command('test', 'Test command', handler);
       
@@ -112,7 +113,7 @@ describe('ArgParser', () => {
     });
 
     it('should handle nested commands', async () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       parser.command('db:migrate', 'Database migration', handler);
       
       await run(parser, ['node', 'script', 'db:migrate']);
@@ -189,7 +190,7 @@ describe('ArgParser', () => {
       parser
         .option('-v, --verbose', 'Verbose output')
         .option('-d, --debug', 'Debug mode')
-        .command('test <file>', 'Run tests', jest.fn());
+        .command('test <file>', 'Run tests', vi.fn());
       
       const help = parser.help();
       

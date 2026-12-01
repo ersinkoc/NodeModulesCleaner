@@ -1,5 +1,6 @@
+import { describe, it, expect, beforeEach } from 'vitest';
 import { Analyzer } from '../../src/core/analyzer';
-import { NodeModulesInfo } from '../../src/types';
+import { type NodeModulesInfo } from '../../src/types';
 
 describe('Analyzer', () => {
   let analyzer: Analyzer;
@@ -54,7 +55,7 @@ describe('Analyzer', () => {
       });
       
       expect(analysis.results.length).toBe(1);
-      expect(analysis.results[0].projectName).toBe('project2');
+      expect(analysis.results[0]!.projectName).toBe('project2');
     });
 
     it('should filter by age threshold', async () => {
@@ -90,45 +91,45 @@ describe('Analyzer', () => {
       
       expect(duplicates.totalDuplicates).toBe(1);
       expect(duplicates.packages.length).toBe(1);
-      expect(duplicates.packages[0].name).toBe('lodash');
+      expect(duplicates.packages[0]!.name).toBe('lodash');
     });
 
     it('should calculate potential savings', async () => {
       const duplicates = await analyzer.analyzeDuplicates(mockResults);
       
       expect(duplicates.potentialSavings).toBeGreaterThan(0);
-      expect(duplicates.packages[0].potentialSavings).toBeGreaterThan(0);
+      expect(duplicates.packages[0]!.potentialSavings).toBeGreaterThan(0);
     });
 
     it('should track multiple versions', async () => {
       // Add different version of lodash
-      mockResults[1].packages[0].version = '4.17.20';
+      mockResults[1]!.packages[0]!.version = '4.17.20';
       
       const duplicates = await analyzer.analyzeDuplicates(mockResults);
       
-      expect(duplicates.packages[0].versions.length).toBe(2);
-      expect(duplicates.packages[0].versions).toContain('4.17.21');
-      expect(duplicates.packages[0].versions).toContain('4.17.20');
+      expect(duplicates.packages[0]!.versions.length).toBe(2);
+      expect(duplicates.packages[0]!.versions).toContain('4.17.21');
+      expect(duplicates.packages[0]!.versions).toContain('4.17.20');
     });
 
     it('should list all locations', async () => {
       const duplicates = await analyzer.analyzeDuplicates(mockResults);
       
-      expect(duplicates.packages[0].locations.length).toBe(2);
-      expect(duplicates.packages[0].locations).toContain('/project1');
-      expect(duplicates.packages[0].locations).toContain('/project2');
+      expect(duplicates.packages[0]!.locations.length).toBe(2);
+      expect(duplicates.packages[0]!.locations).toContain('/project1');
+      expect(duplicates.packages[0]!.locations).toContain('/project2');
     });
 
     it('should sort by potential savings', async () => {
       // Add more duplicates
-      mockResults[0].packages.push({
+      mockResults[0]!.packages.push({
         name: 'webpack',
         version: '5.0.0',
         size: 5000000,
         dependencies: 20,
         path: '/project1/node_modules/webpack'
       });
-      mockResults[1].packages.push({
+      mockResults[1]!.packages.push({
         name: 'webpack',
         version: '5.0.0',
         size: 5000000,
@@ -139,7 +140,7 @@ describe('Analyzer', () => {
       const duplicates = await analyzer.analyzeDuplicates(mockResults);
       
       // Webpack should be first due to larger size
-      expect(duplicates.packages[0].name).toBe('webpack');
+      expect(duplicates.packages[0]!.name).toBe('webpack');
     });
   });
 
@@ -157,14 +158,14 @@ describe('Analyzer', () => {
       const stats = analyzer.calculateStatistics(mockResults);
       
       expect(stats.largestNodeModules.length).toBeLessThanOrEqual(10);
-      expect(stats.largestNodeModules[0].projectName).toBe('project2');
+      expect(stats.largestNodeModules[0]!.projectName).toBe('project2');
     });
 
     it('should identify oldest node_modules', () => {
       const stats = analyzer.calculateStatistics(mockResults);
       
       expect(stats.oldestNodeModules.length).toBeLessThanOrEqual(10);
-      expect(stats.oldestNodeModules[0].projectName).toBe('project1');
+      expect(stats.oldestNodeModules[0]!.projectName).toBe('project1');
     });
 
     it('should handle empty results', () => {
@@ -182,7 +183,7 @@ describe('Analyzer', () => {
   describe('findUnusedPackages', () => {
     it('should identify dev dependencies as potentially unused', () => {
       const nodeModules: NodeModulesInfo = {
-        ...mockResults[0],
+        ...mockResults[0]!,
         lastModified: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000), // 100 days old
         packages: [
           { name: '@types/node', version: '20.0.0', size: 100000, dependencies: 0, path: '' },
@@ -201,7 +202,7 @@ describe('Analyzer', () => {
 
     it('should not mark recent dev dependencies as unused', () => {
       const nodeModules: NodeModulesInfo = {
-        ...mockResults[0],
+        ...mockResults[0]!,
         lastModified: new Date(), // Today
         packages: [
           { name: 'eslint', version: '8.0.0', size: 200000, dependencies: 10, path: '' }
@@ -217,25 +218,25 @@ describe('Analyzer', () => {
   describe('suggestCleanupTargets', () => {
     it('should suggest old and large node_modules for cleanup', () => {
       // Make one old and large
-      mockResults[0].lastModified = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
-      mockResults[0].size = 200 * 1024 * 1024;
+      mockResults[0]!.lastModified = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
+      mockResults[0]!.size = 200 * 1024 * 1024;
       
       const suggestions = analyzer.suggestCleanupTargets(mockResults);
       
       expect(suggestions.length).toBeGreaterThan(0);
-      expect(suggestions[0].projectName).toBe('project1');
+      expect(suggestions[0]!.projectName).toBe('project1');
     });
 
     it('should prioritize by cleanup score', () => {
       // Create various scenarios
       const results: NodeModulesInfo[] = [
         {
-          ...mockResults[0],
+          ...mockResults[0]!,
           size: 500 * 1024 * 1024, // Very large
           lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) // 30 days
         },
         {
-          ...mockResults[1],
+          ...mockResults[1]!,
           size: 50 * 1024 * 1024, // Small
           lastModified: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000) // Very old
         }
@@ -250,7 +251,7 @@ describe('Analyzer', () => {
 
     it('should give bonus score to test/temp/old projects', () => {
       const testProject: NodeModulesInfo = {
-        ...mockResults[0],
+        ...mockResults[0]!,
         projectName: 'test-project',
         lastModified: new Date(Date.now() - 50 * 24 * 60 * 60 * 1000)
       };

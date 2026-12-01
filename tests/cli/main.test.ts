@@ -1,13 +1,13 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock, type MockInstance } from 'vitest';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { main, readVersion } from '../../src/cli/index';
 import { TEST_FIXTURES_DIR } from '../setup';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const pkg = require('../../package.json');
+import pkg from '../../package.json';
 
-const logged = () => (console.log as jest.Mock).mock.calls.map(c => c.join(' ')).join('\n');
-const errored = () => (console.error as jest.Mock).mock.calls.map(c => c.join(' ')).join('\n');
+const logged = () => (console.log as Mock).mock.calls.map(c => c.join(' ')).join('\n');
+const errored = () => (console.error as Mock).mock.calls.map(c => c.join(' ')).join('\n');
 
 async function project(root: string, name: string): Promise<string> {
   const nm = path.join(root, name, 'node_modules');
@@ -20,13 +20,13 @@ async function project(root: string, name: string): Promise<string> {
 
 describe('nmc main()', () => {
   let root: string;
-  let writeSpy: jest.SpyInstance;
+  let writeSpy: MockInstance;
 
   beforeEach(async () => {
-    (console.log as jest.Mock).mockClear();
-    (console.error as jest.Mock).mockClear();
+    (console.log as Mock).mockClear();
+    (console.error as Mock).mockClear();
     root = await fs.mkdtemp(path.join(TEST_FIXTURES_DIR, 'main-'));
-    writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   });
 
   afterEach(() => writeSpy.mockRestore());
@@ -71,9 +71,9 @@ describe('nmc main()', () => {
     await project(root, 'b');
 
     expect(await main(['scan', root, '--json', '--limit', '1'])).toBe(0);
-    const out = (console.log as jest.Mock).mock.calls;
+    const out = (console.log as Mock).mock.calls;
     expect(out).toHaveLength(1);
-    const parsed = JSON.parse(out[0][0]);
+    const parsed = JSON.parse(out[0]![0]);
     expect(parsed).toHaveLength(1);
     expect(parsed[0].packageCount).toBe(1);
   });
@@ -87,17 +87,17 @@ describe('nmc main()', () => {
   it('scan --min-size filters small trees', async () => {
     await project(root, 'a');
     expect(await main(['scan', root, '--json', '--min-size', '1'])).toBe(0);
-    expect((console.log as jest.Mock).mock.calls[0][0]).toBe('[]');
+    expect((console.log as Mock).mock.calls[0]![0]).toBe('[]');
   });
 
   it('analyze --json honours --size-threshold and --min-size', async () => {
     await project(root, 'a');
     expect(await main(['analyze', root, '--json', '--size-threshold', '1'])).toBe(0);
-    expect(JSON.parse((console.log as jest.Mock).mock.calls[0][0]).statistics.totalNodeModules).toBe(0);
+    expect(JSON.parse((console.log as Mock).mock.calls[0]![0]).statistics.totalNodeModules).toBe(0);
 
-    (console.log as jest.Mock).mockClear();
+    (console.log as Mock).mockClear();
     expect(await main(['analyze', root, '--json', '--min-size', '0'])).toBe(0);
-    expect(JSON.parse((console.log as jest.Mock).mock.calls[0][0]).statistics.totalNodeModules).toBe(1);
+    expect(JSON.parse((console.log as Mock).mock.calls[0]![0]).statistics.totalNodeModules).toBe(1);
   });
 
   it('analyze prints duplicates and writes a report', async () => {

@@ -1,8 +1,16 @@
 import * as path from 'path';
-import { NodeModulesInfo, ScanOptions, PackageInfo } from '../types/index';
+import { type NodeModulesInfo, type ScanOptions, type PackageInfo } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { sizeCalculator } from './size-calculator';
 import { glob } from '../lib/glob';
+
+/** The package.json fields the scanner reads. */
+interface PackageJsonFields {
+  name?: string;
+  version?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
 
 export class Scanner {
   async scan(rootPath: string, options?: ScanOptions): Promise<NodeModulesInfo[]> {
@@ -96,12 +104,12 @@ export class Scanner {
   private async scanParallel(paths: string[]): Promise<NodeModulesInfo[]> {
     // Bounded: each node_modules walk already runs several operations in parallel.
     const limit = 4;
-    const results: Array<NodeModulesInfo | null> = new Array(paths.length).fill(null);
+    const results: Array<NodeModulesInfo | null> = new Array<NodeModulesInfo | null>(paths.length).fill(null);
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < paths.length) {
         const index = next++;
-        results[index] = await this.scanSingleNodeModules(paths[index]);
+        results[index] = await this.scanSingleNodeModules(paths[index]!);
       }
     };
     await Promise.all(Array.from({ length: Math.min(limit, paths.length) }, worker));
@@ -188,7 +196,7 @@ export class Scanner {
         return null;
       }
       
-      const packageJson = await fileUtils.readJson(packageJsonPath);
+      const packageJson = await fileUtils.readJson<PackageJsonFields>(packageJsonPath);
       const size = await sizeCalculator.calculateDirSize(packagePath);
       
       return {
@@ -209,7 +217,7 @@ export class Scanner {
       const packageJsonPath = path.join(projectPath, 'package.json');
       
       if (await fileUtils.exists(packageJsonPath)) {
-        const packageJson = await fileUtils.readJson(packageJsonPath);
+        const packageJson = await fileUtils.readJson<PackageJsonFields>(packageJsonPath);
         return packageJson.name;
       }
     } catch { /* unreadable: skip */ }

@@ -3,11 +3,26 @@ import * as path from 'path';
 import { Router } from './router';
 import { SSEManager } from './sse';
 import * as fs from 'fs';
-import { NodeModulesInfo, RouteHandler } from '../types/index';
+import { type NodeModulesInfo, type RouteHandler, type RouteRequest, type RouteResponse } from '../types/index';
+
+/** Fields read from a POST /api/analyze body. */
+interface AnalyzeBody {
+  path?: unknown;
+  sizeThreshold?: number;
+  ageThreshold?: number;
+  findDuplicates?: unknown;
+}
+
+/** Fields read from a POST /api/clean body (checked before use). */
+interface CleanBody {
+  targets?: unknown;
+  dryRun?: unknown;
+  backup?: unknown;
+}
 
 function packageVersion(): string {
   try {
-    return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')).version;
+    return (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version;
   } catch {
     return 'unknown';
   }
@@ -51,7 +66,7 @@ export class WebServer {
   }
 
   enableSSE(path: string): SSEManager {
-    this.router.addRoute('GET', path, (req: any, res: any) => {
+    this.router.addRoute('GET', path, (_req: RouteRequest, res: RouteResponse) => {
       const clientId = Math.random().toString(36).substring(7);
       this.sseManager.addClient(clientId, res);
     });
@@ -70,7 +85,7 @@ export class WebServer {
           res.end(JSON.stringify({ success: false, error: rejection.message }));
           return;
         }
-        this.router.handle(req, res).catch((error) => {
+        this.router.handle(req, res).catch((error: Error) => {
           if (!res.headersSent) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
           }
@@ -84,7 +99,7 @@ export class WebServer {
         resolve();
       });
 
-      this.server.on('error', (error: any) => {
+      this.server.on('error', (error: NodeJS.ErrnoException) => {
         if (error.code === 'EADDRINUSE') {
           console.error(`Port ${port} is already in use`);
         } else {
@@ -160,11 +175,12 @@ export class WebServer {
     });
   }
 
-  private async handleHealth(req: any, res: any): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/require-await -- route handlers are async by contract
+  private async handleHealth(_req: RouteRequest, res: RouteResponse): Promise<void> {
     res.json({ status: 'ok', timestamp: Date.now(), version: packageVersion() });
   }
 
-  private async handleScan(req: any, res: any): Promise<void> {
+  private async handleScan(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const targetPath = req.query.path || process.cwd();
     
@@ -172,7 +188,7 @@ export class WebServer {
       this.sseManager.broadcast('scan:start', { path: targetPath });
       
       const results = await scanner.scan(targetPath, {
-        maxDepth: parseInt(req.query.depth) || 10,
+        maxDepth: parseInt(req.query.depth as string) || 10,
         includeHidden: req.query.hidden === 'true'
       });
       this.remember(results);
@@ -180,17 +196,18 @@ export class WebServer {
       this.sseManager.broadcast('scan:complete', { count: results.length });
       
       res.json({ success: true, results });
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as Error;
       this.sseManager.broadcast('scan:error', { error: error.message });
       res.status(500).json({ success: false, error: error.message });
     }
   }
 
-  private async handleAnalyze(req: any, res: any): Promise<void> {
+  private async handleAnalyze(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const { analyzer } = await import('../core/analyzer');
     
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as AnalyzeBody;
     const targetPath = typeof body.path === 'string' && body.path ? body.path : process.cwd();
     
     try {
@@ -213,22 +230,24 @@ export class WebServer {
       });
       
       res.json({ success: true, analysis });
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as Error;
       this.sseManager.broadcast('analyze:error', { error: error.message });
       res.status(500).json({ success: false, error: error.message });
     }
   }
 
-  private async handleClean(req: any, res: any): Promise<void> {
+  private async handleClean(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { cleaner } = await import('../core/cleaner');
 
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as CleanBody;
     if (!Array.isArray(body.targets) || !body.targets.every((t: unknown) => typeof t === 'string')) {
       res.status(400).json({ success: false, error: 'targets must be an array of paths' });
       return;
     }
+    const requested: string[] = body.targets;
 
-    const unknown = body.targets.filter((t: string) => !this.knownTargets.has(path.resolve(t)));
+    const unknown = requested.filter((t: string) => !this.knownTargets.has(path.resolve(t)));
     if (unknown.length > 0) {
       res.status(400).json({
         success: false,
@@ -238,7 +257,7 @@ export class WebServer {
       return;
     }
 
-    const targets: NodeModulesInfo[] = body.targets.map((t: string) => this.knownTargets.get(path.resolve(t))!);
+    const targets: NodeModulesInfo[] = requested.map((t: string) => this.knownTargets.get(path.resolve(t))!);
     // `force` is deliberately not accepted from HTTP requests.
     const options = {
       dryRun: body.dryRun === true,
@@ -256,25 +275,28 @@ export class WebServer {
       this.sseManager.broadcast('clean:complete', result);
 
       res.json({ success: result.failed.length === 0, result });
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as Error;
       this.sseManager.broadcast('clean:error', { error: error.message });
       res.status(500).json({ success: false, error: error.message });
     }
   }
 
-  private async handleProjects(req: any, res: any): Promise<void> {
+  private async handleProjects(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const targetPath = req.query.path || process.cwd();
     
     try {
       const projects = await scanner.findAllProjects(targetPath);
       res.json({ success: true, projects });
-    } catch (error: any) {
+    } catch (caught) {
+      const error = caught as Error;
       res.status(500).json({ success: false, error: error.message });
     }
   }
 
-  private async handleSSE(req: any, res: any): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/require-await -- route handlers are async by contract
+  private async handleSSE(_req: RouteRequest, res: RouteResponse): Promise<void> {
     const clientId = Math.random().toString(36).substring(7);
     this.sseManager.addClient(clientId, res);
     

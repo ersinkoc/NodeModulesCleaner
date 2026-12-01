@@ -1,10 +1,11 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 // Never run the real `npm cache clean --force` / `yarn cache clean` from tests:
 // they would wipe the developer's package-manager caches.
-jest.mock('child_process', () => ({ execSync: jest.fn() }));
+vi.mock('child_process', () => ({ execSync: vi.fn() }));
 
 import { execSync } from 'child_process';
 import { Cleaner } from '../../src/core/cleaner';
-import { NodeModulesInfo } from '../../src/types';
+import { type NodeModulesInfo } from '../../src/types';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';
 import * as fs from 'fs/promises';
@@ -37,7 +38,7 @@ describe('Cleaner', () => {
 
   describe('clean', () => {
     it('should delete single node_modules directory', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       
       // Verify it exists
       const existsBefore = await fs.access(nodeModulesPath).then(() => true).catch(() => false);
@@ -71,7 +72,7 @@ describe('Cleaner', () => {
     });
 
     it('should handle dry run mode', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       
       const result = await cleaner.clean([nodeModulesPath], { dryRun: true });
       
@@ -99,7 +100,7 @@ describe('Cleaner', () => {
     });
 
     it('should handle mixed valid and invalid paths', async () => {
-      const validPath = path.join(testProjectPaths[0], 'node_modules');
+      const validPath = path.join(testProjectPaths[0]!, 'node_modules');
       const invalidPath = path.join(TEST_FIXTURES_DIR, 'invalid', 'node_modules');
       
       // Ensure valid path exists
@@ -117,7 +118,7 @@ describe('Cleaner', () => {
     });
 
     it('deletes read-only files inside node_modules', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       const readOnlyFile = path.join(nodeModulesPath, 'readonly.txt');
       await fs.writeFile(readOnlyFile, 'test');
       await fs.chmod(readOnlyFile, 0o444);
@@ -129,11 +130,11 @@ describe('Cleaner', () => {
     });
 
     it('does not let force bypass the node_modules name check', async () => {
-      const result = await cleaner.clean([testProjectPaths[0]], { force: true });
+      const result = await cleaner.clean([testProjectPaths[0]!], { force: true });
 
       expect(result.success).toBe(false);
       expect(result.errors[0]).toContain('not named node_modules');
-      await expect(fs.access(path.join(testProjectPaths[0], 'package.json'))).resolves.toBeUndefined();
+      await expect(fs.access(path.join(testProjectPaths[0]!, 'package.json'))).resolves.toBeUndefined();
     });
   });
 
@@ -167,7 +168,7 @@ describe('Cleaner', () => {
 
   describe('calculateSize', () => {
     it('should calculate directory size correctly', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       
       const size = await cleaner.calculateSize(nodeModulesPath);
       
@@ -183,7 +184,7 @@ describe('Cleaner', () => {
     });
 
     it('should handle symlinks correctly', async () => {
-      const sourcePath = testProjectPaths[0];
+      const sourcePath = testProjectPaths[0]!;
       const linkPath = path.join(TEST_FIXTURES_DIR, 'symlink-test');
       
       // Create symlink (skip on Windows if no permission)
@@ -242,7 +243,7 @@ describe('Cleaner', () => {
       const result = await cleaner.cleanPackageLockFiles(testProjectPaths);
       
       expect(result.deletedCount).toBe(0);
-      expect(result.errors.length).toBe(0);
+      expect(result.errors!.length).toBe(0);
     });
   });
 
@@ -279,7 +280,7 @@ describe('Cleaner', () => {
     });
 
     it('reports failures', async () => {
-      (execSync as jest.Mock).mockImplementationOnce(() => { throw new Error('boom'); });
+      (execSync as Mock).mockImplementationOnce(() => { throw new Error('boom'); });
       const result = await cleaner.cleanNpmCache();
 
       expect(result.success).toBe(false);
@@ -296,7 +297,7 @@ describe('Cleaner', () => {
     });
 
     it('reports failures', async () => {
-      (execSync as jest.Mock).mockImplementationOnce(() => { throw new Error('nope'); });
+      (execSync as Mock).mockImplementationOnce(() => { throw new Error('nope'); });
       const result = await cleaner.cleanYarnCache();
 
       expect(result.success).toBe(false);
@@ -316,7 +317,7 @@ describe('Cleaner', () => {
 
   describe('backup', () => {
     it('should create backup of node_modules', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       
       const backupPath = await cleaner.backup(nodeModulesPath);
       
@@ -342,7 +343,7 @@ describe('Cleaner', () => {
 
   describe('restore', () => {
     it('should restore from backup', async () => {
-      const nodeModulesPath = path.join(testProjectPaths[0], 'node_modules');
+      const nodeModulesPath = path.join(testProjectPaths[0]!, 'node_modules');
       
       // Create backup
       const backupPath = await cleaner.backup(nodeModulesPath);

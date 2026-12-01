@@ -1,9 +1,18 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
 import * as path from 'path';
 import { SizeCalculator } from '../../src/core/size-calculator';
 import { Scanner } from '../../src/core/scanner';
+import type { NodeModulesInfo } from '../../src/types';
 import { TEST_FIXTURES_DIR } from '../setup';
+
+// A plain copy of fs/promises, so one test can spy on lstat (the ESM namespace of a
+// builtin cannot be spied on).
+vi.mock('fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, default: actual };
+});
 
 async function project(root: string, name: string, files: Record<string, number> = { 'dep/index.js': 100 }): Promise<string> {
   const dir = path.join(root, name);
@@ -78,12 +87,11 @@ describe('SizeCalculator correctness', () => {
       fsSync.mkdirSync(path.join(wide, `d${d}`), { recursive: true });
       for (let f = 0; f < 100; f++) fsSync.writeFileSync(path.join(wide, `d${d}`, `f${f}`), 'x');
     }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const fsp = require('fs/promises') as typeof fs;
+    const fsp = fs;
     const realLstat = fsp.lstat.bind(fsp);
     let inFlight = 0;
     let peak = 0;
-    const spy = jest.spyOn(fsp, 'lstat').mockImplementation((async (...args: Parameters<typeof fs.lstat>) => {
+    const spy = vi.spyOn(fsp, 'lstat').mockImplementation((async (...args: Parameters<typeof fs.lstat>) => {
       inFlight++;
       peak = Math.max(peak, inFlight);
       try {
@@ -175,7 +183,7 @@ describe('Scanner correctness', () => {
     const results = await scanner.scan(base);
 
     expect(results).toHaveLength(1);
-    expect(results[0].size).toBe(15);
+    expect(results[0]!.size).toBe(15);
   });
 
   it('treats a node_modules root as the single target', async () => {
@@ -228,7 +236,7 @@ describe('Scanner correctness', () => {
     await fs.writeFile(path.join(store, 'index.js'), Buffer.alloc(1000));
     await fs.symlink(store, path.join(dir, 'node_modules', 'dep'), 'dir');
 
-    const [info] = await scanner.scan(base);
+    const [info] = (await scanner.scan(base)) as [NodeModulesInfo];
 
     expect(info.packages.map(p => p.name)).toEqual(['dep']);
     const pkgJsonSize = (await fs.stat(path.join(store, 'package.json'))).size;

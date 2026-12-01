@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { sizeCalculator } from '../../src/core/size-calculator';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';

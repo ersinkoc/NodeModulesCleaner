@@ -1,5 +1,5 @@
-import { ServerResponse } from 'http';
-import { SSEClient } from '../types/index';
+import { type ServerResponse } from 'http';
+import { type SSEClient } from '../types/index';
 
 export class SSEManager {
   private clients = new Map<string, SSEClient>();
@@ -28,20 +28,20 @@ export class SSEManager {
     this.clients.delete(clientId);
   }
 
-  send(clientId: string, event: string, data: any): void {
+  send(clientId: string, event: string, data: unknown): void {
     const client = this.clients.get(clientId);
     if (!client) return;
 
     this.sendToClient(client, event, data);
   }
 
-  broadcast(event: string, data: any): void {
+  broadcast(event: string, data: unknown): void {
     for (const client of this.clients.values()) {
       this.sendToClient(client, event, data);
     }
   }
 
-  private sendToClient(client: SSEClient, event: string, data: any): void {
+  private sendToClient(client: SSEClient, event: string, data: unknown): void {
     const message = this.formatMessage(event, data);
     
     try {
@@ -52,7 +52,7 @@ export class SSEManager {
     }
   }
 
-  private formatMessage(event: string, data: any): string {
+  private formatMessage(event: string, data: unknown): string {
     const id = ++this.messageId;
     const jsonData = JSON.stringify(data);
     

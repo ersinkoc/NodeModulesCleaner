@@ -1,5 +1,8 @@
-import { Column } from '../types/index';
+import { type Column } from '../types/index';
 import { colors } from './colors';
+
+/** One table row: column key → cell value. */
+type TableRow = Record<string, unknown>;
 
 interface TableOptions {
   borderStyle?: 'single' | 'double' | 'none' | 'ascii';
@@ -8,7 +11,7 @@ interface TableOptions {
 }
 
 export class Table {
-  private data: any[] = [];
+  private data: TableRow[] = [];
   private columns: Column[] = [];
   private widths: number[] = [];
   private headers: string[] = [];
@@ -33,7 +36,7 @@ export class Table {
     this.calculateWidths();
   }
 
-  setData(data: any[]): void {
+  setData(data: TableRow[]): void {
     this.data = data;
     this.calculateWidths();
   }
@@ -41,7 +44,7 @@ export class Table {
   addRow(row: string[]): void {
     this.rows.push(row);
     if (this.headers.length > 0) {
-      const dataRow: any = {};
+      const dataRow: TableRow = {};
       this.headers.forEach((header, index) => {
         // Use nullish coalescing to preserve false values
         dataRow[String(index)] = row[index] ?? '';
@@ -63,7 +66,7 @@ export class Table {
     });
   }
 
-  private formatValue(value: any, column: Column): string {
+  private formatValue(value: unknown, column: Column): string {
     if (column.formatter) {
       return column.formatter(value);
     }
@@ -76,6 +79,7 @@ export class Table {
       return value ? 'true' : 'false';
     }
     
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- cells hold any value; String() is the 1.x rendering
     return String(value);
   }
 
@@ -217,7 +221,7 @@ export class Table {
     const lines: string[] = [];
 
     const headerCells = this.columns.map((col, i) => {
-      return this.padCell(colors.bold(col.header), this.widths[i], col.align || 'left');
+      return this.padCell(colors.bold(col.header), this.widths[i]!, col.align || 'left');
     });
     lines.push(headerCells.join('  '));
 
@@ -227,7 +231,7 @@ export class Table {
     for (const row of this.data) {
       const cells = this.columns.map((col, i) => {
         const value = this.formatValue(row[col.key], col);
-        return this.padCell(value, this.widths[i], col.align || 'left');
+        return this.padCell(value, this.widths[i]!, col.align || 'left');
       });
       lines.push(cells.join('  '));
     }
@@ -236,14 +240,14 @@ export class Table {
   }
 }
 
-export function createTable(data: any[], columns: Column[]): string {
+export function createTable(data: TableRow[], columns: Column[]): string {
   const table = new Table();
   table.setColumns(columns);
   table.setData(data);
   return table.renderString();
 }
 
-export function createSimpleTable(data: any[], columns: Column[]): string {
+export function createSimpleTable(data: TableRow[], columns: Column[]): string {
   const table = new Table();
   table.setColumns(columns);
   table.setData(data);

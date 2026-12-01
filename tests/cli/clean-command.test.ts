@@ -1,7 +1,8 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { ArgParser } from '../../src/cli/arg-parser';
-import { cleanCommand, runClean, CleanIO } from '../../src/cli/commands/clean';
+import { cleanCommand, runClean, type CleanIO } from '../../src/cli/commands/clean';
 import { TEST_FIXTURES_DIR } from '../setup';
 
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
@@ -42,11 +43,11 @@ const io = (interactive: boolean, answer = false): CleanIO & { asked: number } =
 // Every root passed to the command is a fresh directory under TEST_FIXTURES_DIR.
 describe('nmc clean', () => {
   let root: string;
-  let writeSpy: jest.SpyInstance;
+  let writeSpy: MockInstance;
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(TEST_FIXTURES_DIR, 'clean-cmd-'));
-    writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   });
 
   afterEach(() => {

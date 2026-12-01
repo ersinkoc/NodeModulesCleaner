@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { colors } from '../../src/cli/colors';
 
 describe('colors', () => {
@@ -325,25 +326,23 @@ describe('colors', () => {
       }
     });
 
-    it('should respect NO_COLOR environment variable', () => {
+    it('should respect NO_COLOR environment variable', async () => {
       process.env.NO_COLOR = '1';
       
       // Re-import to apply env change
-      jest.resetModules();
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { colors: noColorInstance } = require('../../src/cli/colors');
+      vi.resetModules();
+      const { colors: noColorInstance } = await import('../../src/cli/colors');
       
       const result = noColorInstance.red('test');
       expect(result).toBe('test');
     });
 
-    it('should respect TERM=dumb', () => {
+    it('should respect TERM=dumb', async () => {
       process.env.TERM = 'dumb';
       
       // Re-import to apply env change
-      jest.resetModules();
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { colors: dumbTermInstance } = require('../../src/cli/colors');
+      vi.resetModules();
+      const { colors: dumbTermInstance } = await import('../../src/cli/colors');
       
       const result = dumbTermInstance.red('test');
       expect(result).toBe('test');

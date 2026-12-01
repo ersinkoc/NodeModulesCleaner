@@ -69,7 +69,7 @@ export class Prompt {
             askForChoice();
           } else {
             this.closeInterface();
-            resolve(choices[index]);
+            resolve(choices[index]!);
           }
         });
       };
@@ -100,7 +100,7 @@ export class Prompt {
         
         for (const part of parts) {
           if (part.includes('-')) {
-            const [start, end] = part.split('-').map(n => parseInt(n));
+            const [start, end] = part.split('-').map(n => parseInt(n)) as [number, number];
             if (!isNaN(start) && !isNaN(end)) {
               for (let i = start; i <= end; i++) {
                 if (i > 0 && i <= choices.length) {
@@ -117,7 +117,7 @@ export class Prompt {
         }
         
         const uniqueSelected = [...new Set(selected)];
-        resolve(uniqueSelected.map(i => choices[i]));
+        resolve(uniqueSelected.map(i => choices[i]!));
       });
     });
   }

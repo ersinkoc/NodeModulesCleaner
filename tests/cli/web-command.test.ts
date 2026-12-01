@@ -1,12 +1,15 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as path from 'path';
 import { webCommand } from '../../src/cli/commands/web';
 import { webServer } from '../../src/web/server';
 import * as api from '../../src/index';
+import esmDefault from '../../src/index.esm';
+import type { OptionValue } from '../../src/types';
 import { TEST_FIXTURES_DIR } from '../setup';
 
-const parsed = (options: Record<string, unknown>) => ({ command: 'web', args: [], options, flags: new Set<string>() });
+const parsed = (options: Record<string, OptionValue>) => ({ command: 'web', args: [], options, flags: new Set<string>() });
 
 describe('nmc web', () => {
   let previousExitCode: typeof process.exitCode;
@@ -73,5 +76,10 @@ describe('programmatic API (src/index.ts)', () => {
     expect(api.isFilesystemRoot('/a')).toBe(false);
     expect(api.isHomeDirectory('/definitely/not/home')).toBe(false);
     expect(api.protectedNodeModules().length).toBeGreaterThan(0);
+  });
+
+  it('the ESM entry adds a default export holding the same API', () => {
+    expect(esmDefault.scanner).toBe(api.scanner);
+    expect(Object.keys(esmDefault).sort()).toEqual(Object.keys(api).sort());
   });
 });

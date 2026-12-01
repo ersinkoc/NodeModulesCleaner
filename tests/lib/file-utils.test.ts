@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { fileUtils } from '../../src/lib/file-utils';
 import { TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';
@@ -277,14 +278,14 @@ describe('fileUtils', () => {
       expect(stats).toHaveProperty('mtime');
       expect(stats).toHaveProperty('isFile');
       expect(stats).toHaveProperty('isDirectory');
-      expect(stats.isFile()).toBe(true);
+      expect(stats!.isFile()).toBe(true);
     });
 
     it('should get directory statistics', async () => {
       const stats = await fileUtils.getFileStats(testDir);
       
-      expect(stats.isDirectory()).toBe(true);
-      expect(stats.isFile()).toBe(false);
+      expect(stats!.isDirectory()).toBe(true);
+      expect(stats!.isFile()).toBe(false);
     });
   });
 
@@ -350,19 +351,23 @@ describe('fileUtils', () => {
   });
 
   describe('watchDirectory', () => {
-    it('should watch for file changes', (done) => {
+    it('should watch for file changes', () => new Promise<void>((done, fail) => {
       const watchPath = path.join(testDir, 'watch');
       fsSync.mkdirSync(watchPath);
       
       let watcherClosed = false;
       const watcher = fileUtils.watchDirectory(watchPath, (event: any, filename: any) => {
         if (!watcherClosed) {
-          expect(event).toBeTruthy();
-          expect(filename).toBe('new.txt');
           watcherClosed = true;
           clearTimeout(timeout);
           watcher.close();
-          done();
+          try {
+            expect(event).toBeTruthy();
+            expect(filename).toBe('new.txt');
+            done();
+          } catch (error) {
+            fail(error);
+          }
         }
       });
       
@@ -371,14 +376,14 @@ describe('fileUtils', () => {
         if (!watcherClosed) {
           watcherClosed = true;
           watcher.close();
-          done(new Error('no watch event received'));
+          fail(new Error('no watch event received'));
         }
       }, 2000);
       
       setTimeout(() => {
         fsSync.writeFileSync(path.join(watchPath, 'new.txt'), 'content');
       }, 100);
-    }, 5000); // Set test timeout
+    }), 5000); // Set test timeout
   });
 
   describe('edge cases', () => {

@@ -1,6 +1,6 @@
 # @oxog/nmc - Node Modules Cleaner
 
-![npm](https://img.shields.io/npm/v/@oxog/nmc?style=flat-square) ![npm downloads](https://img.shields.io/npm/dm/@oxog/nmc?style=flat-square) ![Codecov](https://img.shields.io/codecov/c/github/ersinkoc/NodeModulesCleaner?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square) ![Dependencies](https://img.shields.io/badge/dependencies-0-green.svg?style=flat-square) ![Node](https://img.shields.io/badge/node-%3E%3D16.0.0-brightgreen.svg?style=flat-square) [![GitHub stars](https://img.shields.io/github/stars/ersinkoc/NodeModulesCleaner?style=flat-square)](https://github.com/ersinkoc/NodeModulesCleaner/stargazers)
+![npm](https://img.shields.io/npm/v/@oxog/nmc?style=flat-square) ![npm downloads](https://img.shields.io/npm/dm/@oxog/nmc?style=flat-square) ![Codecov](https://img.shields.io/codecov/c/github/ersinkoc/NodeModulesCleaner?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square) ![Dependencies](https://img.shields.io/badge/dependencies-0-green.svg?style=flat-square) ![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg?style=flat-square) [![GitHub stars](https://img.shields.io/github/stars/ersinkoc/NodeModulesCleaner?style=flat-square)](https://github.com/ersinkoc/NodeModulesCleaner/stargazers)
 
 **🚀 A zero-dependency, lightning-fast CLI tool for managing node_modules directories**
 

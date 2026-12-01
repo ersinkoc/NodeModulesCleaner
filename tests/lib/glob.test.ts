@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { glob } from '../../src/lib/glob';
 import { TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';

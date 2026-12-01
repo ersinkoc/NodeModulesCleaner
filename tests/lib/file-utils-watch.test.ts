@@ -1,4 +1,5 @@
-import * as fs from 'fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type * as fs from 'fs';
 import * as path from 'path';
 import { fileUtils } from '../../src/lib/file-utils';
 import { TEST_FIXTURES_DIR } from '../setup';
@@ -22,26 +23,30 @@ describe('FileUtils - watchDirectory', () => {
     }
   });
 
-  it('should watch directory and handle events', (done) => {
+  it('should watch directory and handle events', () => new Promise<void>((done, fail) => {
     const events: Array<{ event: string; filename: string }> = [];
     
     watcher = fileUtils.watchDirectory(tempDir, (event, filename) => {
       events.push({ event, filename });
       
       if (events.length === 1) {
-        expect(events[0].filename).toBe('test.txt');
-        done();
+        try {
+          expect(events[0]!.filename).toBe('test.txt');
+          done();
+        } catch (error) {
+          fail(error);
+        }
       }
     });
 
     // Create a file to trigger the watch event
-    setTimeout(async () => {
-      await fileUtils.writeFile(path.join(tempDir, 'test.txt'), 'test content');
+    setTimeout(() => {
+      fileUtils.writeFile(path.join(tempDir, 'test.txt'), 'test content').catch(fail);
     }, 100);
-  });
+  }));
 
   it('should handle watch errors gracefully', () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     
     watcher = fileUtils.watchDirectory(tempDir, () => {});
     

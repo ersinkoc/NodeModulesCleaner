@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Spinner } from '../../src/cli/spinner';
 
 describe('Spinner', () => {
@@ -6,16 +7,16 @@ describe('Spinner', () => {
   let writeOutput: string[] = [];
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     
     // Mock process.stdout.write
     originalWrite = process.stdout.write;
-    process.stdout.write = jest.fn((str: string | Uint8Array) => {
+    process.stdout.write = vi.fn((str: string | Uint8Array) => {
       if (typeof str === 'string') {
         writeOutput.push(str);
       }
       return true;
-    }) as any;
+    });
     
     writeOutput = [];
   });
@@ -24,7 +25,7 @@ describe('Spinner', () => {
     if (spinner) {
       spinner.stop();
     }
-    jest.useRealTimers();
+    vi.useRealTimers();
     process.stdout.write = originalWrite;
   });
 
@@ -57,7 +58,7 @@ describe('Spinner', () => {
       
       const initialOutput = writeOutput.length;
       
-      jest.advanceTimersByTime(80);
+      vi.advanceTimersByTime(80);
       
       expect(writeOutput.length).toBeGreaterThan(initialOutput);
     });
@@ -70,9 +71,9 @@ describe('Spinner', () => {
       const frames: string[] = [];
       
       for (let i = 0; i < 8; i++) {
-        jest.advanceTimersByTime(80);
+        vi.advanceTimersByTime(80);
         if (writeOutput.length > i) {
-          frames.push(writeOutput[i]);
+          frames.push(writeOutput[i]!);
         }
       }
       
@@ -113,12 +114,12 @@ describe('Spinner', () => {
       (spinner as any).setEnabled(true);  // Enable for testing
       spinner.start();
       
-      jest.advanceTimersByTime(160);
+      vi.advanceTimersByTime(160);
       const lengthBeforeStop = writeOutput.length;
       
       spinner.stop();
       
-      jest.advanceTimersByTime(160);
+      vi.advanceTimersByTime(160);
       expect(writeOutput.length).toBe(lengthBeforeStop + 1); // Only clear line added
     });
 
@@ -178,7 +179,7 @@ describe('Spinner', () => {
     it('should stop spinner before showing success', () => {
       spinner = new Spinner();
       (spinner as any).setEnabled(true);  // Enable for testing
-      const stopSpy = jest.spyOn(spinner, 'stop');
+      const stopSpy = vi.spyOn(spinner, 'stop');
       
       spinner.start();
       spinner.success('OK');
@@ -217,7 +218,7 @@ describe('Spinner', () => {
     it('should stop spinner before showing error', () => {
       spinner = new Spinner();
       (spinner as any).setEnabled(true);  // Enable for testing
-      const stopSpy = jest.spyOn(spinner, 'stop');
+      const stopSpy = vi.spyOn(spinner, 'stop');
       
       spinner.start();
       spinner.error('Fail');
@@ -255,7 +256,7 @@ describe('Spinner', () => {
     it('should stop spinner before showing info', () => {
       spinner = new Spinner();
       (spinner as any).setEnabled(true);  // Enable for testing
-      const stopSpy = jest.spyOn(spinner, 'stop');
+      const stopSpy = vi.spyOn(spinner, 'stop');
       
       spinner.start();
       spinner.info('Note');
@@ -293,7 +294,7 @@ describe('Spinner', () => {
     it('should stop spinner before showing warning', () => {
       spinner = new Spinner();
       (spinner as any).setEnabled(true);  // Enable for testing
-      const stopSpy = jest.spyOn(spinner, 'stop');
+      const stopSpy = vi.spyOn(spinner, 'stop');
       
       spinner.start();
       spinner.warn('Alert');
@@ -310,7 +311,7 @@ describe('Spinner', () => {
       
       spinner.update('Updated');
       
-      jest.advanceTimersByTime(80);
+      vi.advanceTimersByTime(80);
       
       const output = writeOutput.join('');
       expect(output).toContain('Updated');
@@ -321,11 +322,11 @@ describe('Spinner', () => {
       (spinner as any).setEnabled(true);  // Enable for testing
       spinner.start();
       
-      jest.advanceTimersByTime(80);
+      vi.advanceTimersByTime(80);
       
       spinner.update('Second');
       
-      jest.advanceTimersByTime(80);
+      vi.advanceTimersByTime(80);
       
       const output = writeOutput.join('');
       expect(output).toContain('Second');
@@ -341,7 +342,7 @@ describe('Spinner', () => {
       spinner.start();
       
       for (let i = 0; i < frames.length; i++) {
-        jest.advanceTimersByTime(80);
+        vi.advanceTimersByTime(80);
       }
       
       const output = writeOutput.join('');
@@ -389,7 +390,7 @@ describe('Spinner', () => {
       
       // Simulate long running task
       for (let i = 0; i < 100; i++) {
-        jest.advanceTimersByTime(80);
+        vi.advanceTimersByTime(80);
       }
       
       spinner.stop();
@@ -408,7 +409,7 @@ describe('Spinner', () => {
       // Run through frames multiple times
       for (let cycle = 0; cycle < 3; cycle++) {
         for (let i = 0; i < frames.length; i++) {
-          jest.advanceTimersByTime(80);
+          vi.advanceTimersByTime(80);
         }
       }
       
