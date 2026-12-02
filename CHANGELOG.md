@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- The README's Programmatic API example is now run by the test suite (`tests/readme`, against a
+  temporary fixture tree, as a dry run). The README now says that `cleaner.clean()` prints each
+  directory it deletes (or would delete) to the console.
+
 ## [1.3.0] - 2026-12-02
 
 ### Fixed

@@ -235,7 +235,8 @@ const result = await cleaner.clean(found.filter(f => f.size > 100 * 1024 * 1024)
 console.log(result.wouldClean);
 ```
 
-`cleaner.clean()` applies the same safety checks as the CLI; it does not prompt.
+`cleaner.clean()` applies the same safety checks as the CLI; it does not prompt. It prints
+each directory it deletes (or, with `dryRun`, would delete) with its size to the console.
 
 ## ⚙️ Configuration
 
