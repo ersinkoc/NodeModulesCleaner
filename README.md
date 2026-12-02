@@ -80,6 +80,9 @@ nmc scan ~/projects --depth 5 --sort size
 - `--exclude <patterns>` - Comma-separated glob patterns to skip, e.g. `"**/vendor/**,**/keep/**"`
 - `--hidden` - Also look inside hidden (dot) directories below the scan root
 - `--json` - Output as JSON (stdout carries only the JSON document)
+- `--verbose` - List the directories that could not be read. Without it, `scan` and `clean` print
+  only how many there were; with `--json` the list is written to stderr, so stdout stays the
+  JSON array of results. node_modules below an unreadable directory are not found.
 
 **Example Output:**
 ```
@@ -107,7 +110,7 @@ nmc analyze ~/projects --find-duplicates
 **Options:**
 - `--find-duplicates` / `--no-duplicates` - Duplicate detection (on by default)
 - `--min-size <MB>` (alias `--size-threshold`) - Only include node_modules of at least this size
-- `--age-threshold <days>` - Only include node_modules not modified for more than this many days
+- `--age-threshold <days>` - Only include node_modules not modified for more than this many days (see `--older-than` below for how the date is determined)
 - `--depth <n>`, `--exclude <patterns>` - As for `scan`
 - `--json` - Output as JSON
 - `--report <file>` - Save a plain-text report
@@ -153,7 +156,10 @@ temporary-looking projects) and asks for confirmation.
 - `--force` - Skip the confirmation prompt (required when stdin/stdout is not a terminal)
 - `--all` - Select every node_modules found
 - `--interactive` - Pick from a numbered list (needs a terminal)
-- `--older-than <days>` (alias `--age`) - Only node_modules not modified for more than N days
+- `--older-than <days>` (alias `--age`) - Only node_modules not modified for more than N days. A project's
+  last modification is the newest of: the node_modules directory, each of its top-level entries, and the
+  project's `package.json` and lockfiles (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`,
+  `pnpm-lock.yaml`, `bun.lockb`, `bun.lock`). The same date is shown as the age by `nmc scan`.
 - `--larger-than <MB>` (alias `--size`) - Only node_modules of at least N MB
 - `--duplicates` - Only node_modules of projects that share packages with a more recently modified project (whole directories are deleted; the newest project is kept)
 - `--exclude <patterns>` - Comma-separated glob patterns to skip

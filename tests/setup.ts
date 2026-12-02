@@ -28,6 +28,9 @@ global.console = {
 };
 
 export const TEST_FIXTURES_DIR = os.tmpdir();
+// Fixtures must not be judged by a git repository that happens to contain the real
+// temp directory (the Cleaner looks for the nearest .git upward, like git).
+process.env.GIT_CEILING_DIRECTORIES = path.dirname(TEST_FIXTURES_DIR);
 // afterAll deletes this directory: never let it be the real temp directory.
 if (!path.basename(TEST_FIXTURES_DIR).startsWith('nmc-test-')) {
   throw new Error(`os.tmpdir() is not mocked (${TEST_FIXTURES_DIR}); refusing to run tests`);

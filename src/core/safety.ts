@@ -1,5 +1,6 @@
 import * as os from 'os';
 import * as path from 'path';
+import { glob } from '../lib/glob';
 
 /**
  * Path guards shared by the CLI, the web server and the Cleaner.
@@ -73,4 +74,39 @@ export function deletionBlockedReason(target: string): string | null {
 
 function samePath(a: string, b: string): boolean {
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+/**
+ * Applies the lines of one .gitignore (located in the directory `relativePath` is
+ * relative to) to `relativePath` (`/`-separated) and returns the new ignore state:
+ * true ignored, false re-included (`!pattern`), `previous` when no line matches.
+ * Blank lines and `#` comments are skipped; the last matching line wins. A pattern
+ * without a slash matches any path component by name, one with a slash matches
+ * from the .gitignore's directory; a matching parent directory ignores everything
+ * below it.
+ */
+export function applyGitignore(content: string, relativePath: string, previous: boolean | undefined): boolean | undefined {
+  const parts = relativePath.split('/').filter(Boolean);
+  let state = previous;
+  for (const rawLine of content.split(/\r?\n/)) {
+    let line = rawLine.replace(/(?<!\\)\s+$/, '');
+    if (line === '' || line.startsWith('#')) continue;
+    const negate = line.startsWith('!');
+    if (negate) line = line.slice(1);
+    if (line.startsWith('\\#') || line.startsWith('\\!')) line = line.slice(1);
+    line = line.replace(/\/+$/, '');
+    // A slash anywhere but at the end anchors the pattern to the .gitignore's directory.
+    const anchored = line.includes('/');
+    if (line.endsWith('/**')) line = line.slice(0, -3); // `dir/**`: everything in dir
+    const pattern = line.replace(/^\//, '');
+    if (pattern === '') continue;
+    for (let i = 1; i <= parts.length; i++) {
+      const candidate = anchored ? parts.slice(0, i).join('/') : parts[i - 1]!;
+      if (glob.isMatch(candidate, pattern, { dot: true })) {
+        state = !negate;
+        break;
+      }
+    }
+  }
+  return state;
 }

@@ -1,4 +1,6 @@
 import * as path from 'path';
+import { readdir } from 'fs/promises';
+import { type Dirent } from 'fs';
 import { type NodeModulesInfo, type ScanOptions, type PackageInfo } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { sizeCalculator } from './size-calculator';
@@ -10,6 +12,30 @@ interface PackageJsonFields {
   version?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+}
+
+/** Project files whose changes mean the project (and its node_modules) is in use. */
+const PROJECT_ACTIVITY_FILES = [
+  'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock'
+];
+
+/**
+ * When a node_modules was last in use: the newest modification time of the directory
+ * itself, its top-level entries (packages, `.bin`, `.package-lock.json`, ...) and the
+ * project's package.json and lockfiles. The directory's own mtime only changes when
+ * entries are added or removed, so on its own it makes active projects look old.
+ */
+export async function lastActivity(nodeModulesPath: string, directoryMtime: Date): Promise<Date> {
+  let newest = directoryMtime.getTime();
+  const consider = async (filePath: string): Promise<void> => {
+    const stats = await fileUtils.getLinkStats(filePath);
+    if (stats && stats.mtimeMs > newest) newest = stats.mtimeMs;
+  };
+  const entries = await readdir(nodeModulesPath).catch((): string[] => []);
+  await Promise.all(entries.map(entry => consider(path.join(nodeModulesPath, entry))));
+  const projectPath = path.dirname(nodeModulesPath);
+  await Promise.all(PROJECT_ACTIVITY_FILES.map(file => consider(path.join(projectPath, file))));
+  return new Date(newest);
 }
 
 export class Scanner {
@@ -78,7 +104,15 @@ export class Scanner {
 
       // Dirent types come from readdir without following links: symbolic links
       // (including a symlinked node_modules) are never descended into or reported.
-      const entries = await fileUtils.readDirectoryWithTypes(currentPath);
+      let entries: Dirent[];
+      try {
+        entries = await readdir(currentPath, { withFileTypes: true });
+      } catch (caught) {
+        const error = caught as NodeJS.ErrnoException;
+        // A path removed while scanning (or a file given as the root) is not unreadable.
+        if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') options.onUnreadable?.(currentPath, error);
+        return;
+      }
 
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
@@ -144,7 +178,7 @@ export class Scanner {
         size,
         sizeFormatted: fileUtils.formatBytes(size),
         packageCount: packages.length,
-        lastModified: stats.mtime,
+        lastModified: await lastActivity(nodeModulesPath, stats.mtime),
         packages,
         projectName,
         projectPath

@@ -53,6 +53,12 @@ export const scanCommand: CommandHandler = {
       alias: 'e',
       type: 'string',
       description: 'Comma-separated glob patterns of paths to skip (e.g. "**/vendor/**")'
+    },
+    {
+      name: 'verbose',
+      type: 'boolean',
+      description: 'List the directories that could not be read',
+      default: false
     }
   ],
   execute: async (args: ParsedArgs) => {
@@ -70,10 +76,12 @@ export const scanCommand: CommandHandler = {
       const excludePaths = typeof args.options.exclude === 'string'
         ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
         : [];
+      const unreadable: string[] = [];
       let results = await scanner.scan(absolutePath, {
         maxDepth: args.options.depth as number | undefined,
         includeHidden: args.options.hidden as boolean | undefined,
         parallel: true,
+        onUnreadable: (dirPath) => unreadable.push(dirPath),
         ...(excludePaths.length > 0 ? { excludePaths } : {})
       });
 
@@ -87,6 +95,8 @@ export const scanCommand: CommandHandler = {
       } else {
         spinner.succeed(`Found ${results.length} node_modules directories`);
       }
+      // With --json the list goes to stderr (stdout stays the JSON array of results).
+      reportUnreadable(unreadable, json || Boolean(args.options.verbose), log);
 
       if (results.length === 0) {
         if (json) {
@@ -141,6 +151,20 @@ export const scanCommand: CommandHandler = {
     }
   }
 };
+
+/**
+ * Tell the user about directories the scan could not read: node_modules below them
+ * were not found. The paths are listed when `list` is set (--verbose, --json).
+ */
+export function reportUnreadable(paths: readonly string[], list: boolean, log: (...a: unknown[]) => void): void {
+  if (paths.length === 0) return;
+  const count = paths.length === 1 ? '1 directory' : `${paths.length} directories`;
+  log(colors.warning(`${count} could not be read and ${paths.length === 1 ? 'was' : 'were'} skipped` +
+    (list ? ':' : ' (run "nmc scan --verbose" to list them)')));
+  if (list) {
+    for (const dirPath of paths) log(colors.gray(`  ${dirPath}`));
+  }
+}
 
 function displayResults(results: NodeModulesInfo[]): void {
   console.log('');

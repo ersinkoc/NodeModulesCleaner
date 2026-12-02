@@ -5,6 +5,10 @@ export interface NodeModulesInfo {
   size: number;
   sizeFormatted: string;
   packageCount: number;
+  /**
+   * Last activity: the newest modification time of the node_modules directory, its
+   * top-level entries and the project's package.json / lockfiles (used by `--age`).
+   */
   lastModified: Date;
   packages: PackageInfo[];
   projectName?: string;
@@ -25,6 +29,11 @@ export interface ScanOptions {
   includeHidden?: boolean;
   parallel?: boolean;
   showProgress?: boolean;
+  /**
+   * Called for every directory below the scan root that could not be read
+   * (permission denied, ...); it is skipped, and node_modules below it are not found.
+   */
+  onUnreadable?: (dirPath: string, error: NodeJS.ErrnoException) => void;
 }
 
 export interface AnalyzeOptions extends ScanOptions {

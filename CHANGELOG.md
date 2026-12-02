@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Directories the scan cannot read (permission denied, ...) were skipped silently, so the
+  node_modules below them were missed without notice. `nmc scan` and `nmc clean` now print how
+  many there were; `nmc scan --verbose` (new) lists them, and with `--json` the list goes to
+  stderr (stdout stays the JSON array). Library users get them through the new
+  `ScanOptions.onUnreadable(dirPath, error)` callback.
+- The "node_modules may be tracked by git" guard accepted any `.gitignore` that contained the
+  text `node_modules`, including `# node_modules` comments and `!node_modules` negations, and
+  only looked for `.git` in the project directory itself, so packages of a monorepo were never
+  checked. It now finds the nearest `.git` upward (honouring `GIT_CEILING_DIRECTORIES`) and
+  applies every `.gitignore` from the repository root down to the project like git does
+  (comments, negations, anchored patterns, ignored parent directories). A repository without
+  any `.gitignore` is still not checked.
+- `--age` / `--older-than` (and the age shown by `nmc scan`) used only the node_modules
+  directory's own modification time, which changes only when entries are added or removed, so
+  projects in active use could be cleaned. The age is now measured from the newest of: the
+  directory, its top-level entries, and the project's `package.json` and lockfiles
+  (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`,
+  `bun.lock`). `NodeModulesInfo.lastModified` carries this date.
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed

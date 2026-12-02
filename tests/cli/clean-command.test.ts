@@ -14,8 +14,9 @@ async function project(root: string, name: string, ageDays = 0): Promise<string>
   await fs.writeFile(path.join(root, name, 'package.json'), JSON.stringify({ name }));
   await fs.writeFile(path.join(nm, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
   if (ageDays > 0) {
+    // Untouched for ageDays: package.json, the top-level entries and the directory.
     const t = new Date(Date.now() - ageDays * 86400000);
-    await fs.utimes(nm, t, t);
+    for (const p of [path.join(root, name, 'package.json'), path.join(nm, 'dep'), nm]) await fs.utimes(p, t, t);
   }
   return nm;
 }
@@ -114,6 +115,7 @@ describe('nmc clean', () => {
     const oldBig = await project(root, 'old-big', 400);
     await fs.writeFile(path.join(oldBig, 'blob'), Buffer.alloc(2 * 1024 * 1024));
     const t = new Date(Date.now() - 400 * 86400000);
+    await fs.utimes(path.join(oldBig, 'blob'), t, t);
     await fs.utimes(oldBig, t, t);
 
     expect(await runClean(parse([root, '--older-than', '30', '--larger-than', '1', '--force']), io(false))).toBe(0);
@@ -194,6 +196,13 @@ describe('nmc clean', () => {
     expect(labels).toHaveLength(2);
     expect(aLeft !== bLeft).toBe(true);
     expect(labels[1]).toContain(path.dirname(aLeft ? nmB : nmA));
+  });
+
+  it('--age keeps a project whose package.json or lockfile changed recently', async () => {
+    const nm = await project(root, 'active', 400);
+    await fs.writeFile(path.join(root, 'active', 'package-lock.json'), '{}'); // written today
+    expect(await runClean(parse([root, '--age', '30', '--force']), io(false))).toBe(0);
+    expect(await exists(nm)).toBe(true);
   });
 
   it('rejects negative ages', async () => {

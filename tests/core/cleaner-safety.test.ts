@@ -107,6 +107,30 @@ describe('Cleaner deletion safety', () => {
     expect(await exists(path.join(project, 'node_modules'))).toBe(true);
   });
 
+  it('applies .gitignore files like git: comments and negations, and the nearest .git upward', async () => {
+    const repo = async (name: string, files: Record<string, string | null>, nm: string): Promise<string> => {
+      const root = path.join(base, name);
+      for (const [rel, content] of Object.entries(files)) {
+        if (content === null) await fs.mkdir(path.join(root, rel), { recursive: true });
+        else {
+          await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+          await fs.writeFile(path.join(root, rel), content);
+        }
+      }
+      await fs.mkdir(path.join(root, nm), { recursive: true });
+      return path.join(root, nm);
+    };
+    const valid = async (target: string) => (await cleaner.validateBeforeClean(target)).valid;
+
+    expect(await valid(await repo('commented', { '.git': null, '.gitignore': '# node_modules\n' }, 'node_modules'))).toBe(false);
+    expect(await valid(await repo('negated', { '.git': null, '.gitignore': 'node_modules\n!node_modules\n' }, 'node_modules'))).toBe(false);
+    // Monorepo: .git (and .gitignore) at the repository root, node_modules in a package.
+    expect(await valid(await repo('mono-tracked', { '.git': null, '.gitignore': 'dist\n' }, 'packages/a/node_modules'))).toBe(false);
+    expect(await valid(await repo('mono-anchored', { '.git': null, '.gitignore': '/node_modules\n' }, 'packages/a/node_modules'))).toBe(false);
+    expect(await valid(await repo('mono-ignored', { '.git': null, '.gitignore': 'node_modules/\n' }, 'packages/a/node_modules'))).toBe(true);
+    expect(await valid(await repo('mono-package', { '.git': null, 'packages/a/.gitignore': 'node_modules\n' }, 'packages/a/node_modules'))).toBe(true);
+  });
+
   it('deduplicates repeated targets', async () => {
     const project = await createTestProject(path.relative(TEST_FIXTURES_DIR, path.join(base, 'dup')), ['a']);
     const target = path.join(project, 'node_modules');

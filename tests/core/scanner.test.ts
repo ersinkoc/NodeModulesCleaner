@@ -181,4 +181,44 @@ describe('Scanner', () => {
       }
     });
   });
+
+  it('reports directories it cannot read through onUnreadable', async () => {
+    const root = await fs.mkdtemp(path.join(TEST_FIXTURES_DIR, 'unreadable-'));
+    await fs.mkdir(path.join(root, 'ok', 'node_modules'), { recursive: true });
+    const locked = path.join(root, 'locked');
+    await fs.mkdir(path.join(locked, 'app', 'node_modules'), { recursive: true });
+    await fs.chmod(locked, 0o000);
+    try {
+      const unreadable: string[] = [];
+      const results = await new Scanner().scan(root, { onUnreadable: (dirPath) => unreadable.push(dirPath) });
+      expect(results).toHaveLength(1);
+      // Running as root bypasses the permission bits: then nothing is unreadable.
+      const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+      expect(unreadable).toEqual(isRoot ? [] : [locked]);
+    } finally {
+      await fs.chmod(locked, 0o755);
+    }
+  });
+
+  it('dates a node_modules by its last activity, not only the directory mtime (--age)', async () => {
+    const root = await fs.mkdtemp(path.join(TEST_FIXTURES_DIR, 'activity-'));
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86400000);
+    const ageOf = async () => {
+      const [info] = await new Scanner().scan(root);
+      return Math.round((Date.now() - info!.lastModified.getTime()) / 86400000);
+    };
+    const nm = path.join(root, 'app', 'node_modules');
+    await fs.mkdir(path.join(nm, 'dep'), { recursive: true });
+    for (const file of ['package.json', 'package-lock.json']) {
+      await fs.writeFile(path.join(root, 'app', file), '{}');
+      await fs.utimes(path.join(root, 'app', file), daysAgo(400), daysAgo(400));
+    }
+    await fs.utimes(path.join(nm, 'dep'), daysAgo(400), daysAgo(400));
+    await fs.utimes(nm, daysAgo(400), daysAgo(400));
+    expect(await ageOf()).toBe(400);
+    await fs.utimes(path.join(root, 'app', 'package-lock.json'), daysAgo(5), daysAgo(5));
+    expect(await ageOf()).toBe(5);
+    await fs.utimes(path.join(nm, 'dep'), daysAgo(2), daysAgo(2));
+    expect(await ageOf()).toBe(2);
+  });
 });

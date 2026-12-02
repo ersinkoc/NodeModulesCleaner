@@ -8,6 +8,7 @@ import { colors } from '../colors';
 import { spinner } from '../spinner';
 import { prompt } from '../prompt';
 import { fileUtils } from '../../lib/file-utils';
+import { reportUnreadable } from './scan';
 
 export const cleanCommand: CommandHandler = {
   name: 'clean',
@@ -131,16 +132,19 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
 
   spinner.start('Scanning for node_modules...');
   const byPath = new Map<string, NodeModulesInfo>();
+  const unreadable: string[] = [];
   for (const root of roots) {
     const found = await scanner.scan(root, {
       parallel: true,
       maxDepth: opts.depth as number | undefined,
+      onUnreadable: (dirPath) => unreadable.push(dirPath),
       ...(excludePaths.length > 0 ? { excludePaths } : {})
     });
     for (const info of found) byPath.set(path.resolve(info.path), info);
   }
   const scanResults = Array.from(byPath.values());
   spinner.succeed(`Found ${scanResults.length} node_modules directories`);
+  reportUnreadable(unreadable, false, (...a: unknown[]) => console.log(...a));
 
   // Never offer what the Cleaner would refuse anyway (global/nmc-owned/nested).
   const candidates: NodeModulesInfo[] = [];

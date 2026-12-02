@@ -49,6 +49,27 @@ describe('nmc main()', () => {
     expect(logged()).toContain('--dry-run');
   });
 
+  it('scan reports directories it could not read (count; paths with --verbose / --json)', async () => {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root reads everything
+    await project(root, 'ok');
+    const locked = path.join(root, 'locked');
+    await fs.mkdir(path.join(locked, 'app', 'node_modules'), { recursive: true });
+    await fs.chmod(locked, 0o000);
+    try {
+      expect(await main(['scan', root])).toBe(0);
+      expect(logged()).toContain('1 directory could not be read and was skipped');
+      expect(logged()).not.toContain(locked);
+      expect(await main(['scan', root, '--verbose'])).toBe(0);
+      expect(logged()).toContain(locked);
+      (console.log as Mock).mockClear();
+      expect(await main(['scan', root, '--json'])).toBe(0);
+      expect(JSON.parse(logged())).toHaveLength(1);
+      expect(errored()).toContain(locked);
+    } finally {
+      await fs.chmod(locked, 0o755);
+    }
+  });
+
   it('unknown commands exit 2', async () => {
     expect(await main(['bogus'])).toBe(2);
     expect(errored()).toContain('Unknown command: bogus');

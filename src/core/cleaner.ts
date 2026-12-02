@@ -5,7 +5,7 @@ import { type NodeModulesInfo, type CleanOptions } from '../types/index';
 import { fileUtils } from '../lib/file-utils';
 import { colors } from '../cli/colors';
 import { sizeCalculator } from './size-calculator';
-import { deletionBlockedReason, isFilesystemRoot, isHomeDirectory } from './safety';
+import { applyGitignore, deletionBlockedReason, isFilesystemRoot, isHomeDirectory } from './safety';
 
 export interface CleanResult {
   /** Paths that were deleted (or, for a symlinked node_modules, unlinked). */
@@ -277,23 +277,50 @@ export class Cleaner {
       return { valid: false, reason: blocked };
     }
 
-    const projectPath = path.dirname(path.resolve(nodeModulesPath));
-    const gitPath = path.join(projectPath, '.git');
-
-    if (await fileUtils.exists(gitPath)) {
-      const gitignorePath = path.join(projectPath, '.gitignore');
-      if (await fileUtils.exists(gitignorePath)) {
-        const gitignore = await fileUtils.readFile(gitignorePath);
-        if (!gitignore.includes('node_modules')) {
-          return {
-            valid: false,
-            reason: 'node_modules is not in .gitignore - may be tracked by git'
-          };
-        }
-      }
+    if (await this.mayBeTrackedByGit(path.resolve(nodeModulesPath))) {
+      return {
+        valid: false,
+        reason: 'node_modules is not in .gitignore - may be tracked by git'
+      };
     }
 
     return { valid: true };
+  }
+
+  /**
+   * In a git work tree (the nearest directory upward with a `.git`, so packages of a
+   * monorepo count) that has .gitignore files, true unless they ignore this
+   * node_modules: every .gitignore from the repository root down to the project is
+   * applied in order (comments, negations and anchored patterns included). A tree
+   * without any .gitignore is not checked, as before. GIT_CEILING_DIRECTORIES is honoured.
+   */
+  private async mayBeTrackedByGit(nodeModulesPath: string): Promise<boolean> {
+    const projectPath = path.dirname(nodeModulesPath);
+    // Like git, never search up into a directory listed in GIT_CEILING_DIRECTORIES.
+    const ceilings = new Set((process.env.GIT_CEILING_DIRECTORIES ?? '')
+      .split(path.delimiter).filter(Boolean).map(dir => path.resolve(dir)));
+    const chain: string[] = [];
+    let gitRoot: string | undefined;
+    for (let dir = projectPath; ; dir = path.dirname(dir)) {
+      chain.unshift(dir);
+      if (await fileUtils.getLinkStats(path.join(dir, '.git'))) {
+        gitRoot = dir;
+        break;
+      }
+      if (path.dirname(dir) === dir || ceilings.has(path.dirname(dir))) break;
+    }
+    if (gitRoot === undefined) return false;
+
+    let sawGitignore = false;
+    let ignored: boolean | undefined;
+    for (const dir of chain) {
+      const gitignorePath = path.join(dir, '.gitignore');
+      if (!await fileUtils.exists(gitignorePath)) continue;
+      sawGitignore = true;
+      const relative = path.relative(dir, nodeModulesPath).split(path.sep).join('/');
+      ignored = applyGitignore(await fileUtils.readFile(gitignorePath), relative, ignored);
+    }
+    return sawGitignore && ignored !== true;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public 1.x signature, kept as published
