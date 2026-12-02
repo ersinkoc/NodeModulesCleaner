@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Fixed
 - `nmc clean --interactive` could delete a node_modules you did not select. Two projects
   with the same name, size and age (two clones of one repo, say) got the same label in
@@ -194,7 +196,8 @@ published 1.0.1 ran every command twice and `--version` printed `v1.0.0`).
 - **0.9.0** - Beta release
 - **0.5.0** - Alpha release
 
-[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.1.0...v1.2.0
 [1.0.1]: https://github.com/ersinkoc/NodeModulesCleaner/releases/tag/v1.0.1
 [1.0.0]: https://github.com/ersinkoc/NodeModulesCleaner/releases/tag/v1.0.0
