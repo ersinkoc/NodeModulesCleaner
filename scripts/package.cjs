@@ -13,7 +13,7 @@ async function packageBinary() {
   const platforms = [
     { name: 'windows', target: 'node16-win-x64', ext: '.exe' },
     { name: 'macos', target: 'node16-macos-x64', ext: '' },
-    { name: 'linux', target: 'node16-linux-x64', ext: '' }
+    { name: 'linux', target: 'node16-linux-x64', ext: '' },
   ];
 
   // Build TypeScript first
@@ -44,16 +44,16 @@ async function packageBinary() {
   // Package for each platform using Node.js
   for (const platform of platforms) {
     console.log(`Packaging for ${platform.name}...`);
-    
+
     const outputPath = path.join(binDir, `nmc-${platform.name}${platform.ext}`);
-    
+
     // Create platform-specific wrapper
     if (platform.name === 'windows') {
       await createWindowsExecutable(bundlePath, outputPath);
     } else {
       await createUnixExecutable(bundlePath, outputPath);
     }
-    
+
     console.log(`  Created: ${outputPath}`);
   }
 
@@ -71,26 +71,26 @@ async function createBundle(entryPoint) {
 
     try {
       let content = await fs.readFile(filePath, 'utf8');
-      
+
       // Find and process require statements
       const requirePattern = /require\(['"](.+?)['"]\)/g;
       let match;
-      
+
       while ((match = requirePattern.exec(content)) !== null) {
         const modulePath = match[1];
-        
+
         if (modulePath.startsWith('.')) {
           const resolvedPath = path.resolve(path.dirname(filePath), modulePath);
           const jsPath = resolvedPath.endsWith('.js') ? resolvedPath : resolvedPath + '.js';
-          
+
           await processFile(jsPath);
         }
       }
-      
+
       // Remove require statements for local modules
       content = content.replace(/const .+ = require\(['"]\..+?['"]\);?\n/g, '');
       content = content.replace(/import .+ from ['"]\..+?['"];?\n/g, '');
-      
+
       bundle.push(`// File: ${filePath}\n${content}\n`);
     } catch (error) {
       console.warn(`Warning: Could not process ${filePath}`);
@@ -98,7 +98,7 @@ async function createBundle(entryPoint) {
   }
 
   await processFile(entryPoint);
-  
+
   return `#!/usr/bin/env node
 // NodeModulesCleaner - Zero Dependency Bundle
 (function() {
@@ -113,9 +113,9 @@ async function createWindowsExecutable(bundlePath, outputPath) {
   // Create a batch file wrapper
   const batchContent = `@echo off
 node "%~dp0\\nmc-bundle.js" %*`;
-  
+
   await fs.writeFile(outputPath.replace('.exe', '.bat'), batchContent);
-  
+
   // Copy the bundle
   await fs.copyFile(bundlePath, outputPath.replace('.exe', '.js'));
 }
@@ -125,12 +125,12 @@ async function createUnixExecutable(bundlePath, outputPath) {
   const scriptContent = `#!/bin/sh
 DIR="$(cd "$(dirname "$0")" && pwd)"
 exec node "$DIR/nmc-bundle.js" "$@"`;
-  
+
   await fs.writeFile(outputPath, scriptContent);
-  
+
   // Make it executable
   await fs.chmod(outputPath, '755');
-  
+
   // Copy the bundle
   await fs.copyFile(bundlePath, outputPath + '-bundle.js');
 }

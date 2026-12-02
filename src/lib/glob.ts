@@ -14,27 +14,35 @@ interface GlobOptions {
 export class Glob {
   private cache = new Map<string, RegExp>();
 
-  async match(pattern: string | string[], dirPath: string, options?: GlobOptions): Promise<string[]> {
+  async match(
+    pattern: string | string[],
+    dirPath: string,
+    options?: GlobOptions
+  ): Promise<string[]> {
     if (Array.isArray(pattern)) {
       return this.matchMultiple(pattern, dirPath, options);
     }
-    
+
     // Handle brace expansion first
     const expandedPatterns = this.expandBraces(pattern);
     const allMatches = new Set<string>();
-    
+
     for (const expandedPattern of expandedPatterns) {
       const matches = await this.matchSingle(expandedPattern, dirPath, options);
-      matches.forEach(m => allMatches.add(m));
+      matches.forEach((m) => allMatches.add(m));
     }
-    
+
     return Array.from(allMatches);
   }
 
-  private async matchMultiple(patterns: string[], dirPath: string, options?: GlobOptions): Promise<string[]> {
+  private async matchMultiple(
+    patterns: string[],
+    dirPath: string,
+    options?: GlobOptions
+  ): Promise<string[]> {
     const includes: string[] = [];
     const excludes: string[] = [];
-    
+
     for (const pattern of patterns) {
       if (pattern.startsWith('!')) {
         excludes.push(pattern.slice(1));
@@ -42,44 +50,48 @@ export class Glob {
         includes.push(pattern);
       }
     }
-    
+
     const allMatches = new Set<string>();
-    
+
     for (const includePattern of includes) {
       const matches = await this.match(includePattern, dirPath, options);
-      matches.forEach(m => allMatches.add(m));
+      matches.forEach((m) => allMatches.add(m));
     }
-    
+
     for (const excludePattern of excludes) {
       const matches = await this.match(excludePattern, dirPath, options);
-      matches.forEach(m => allMatches.delete(m));
+      matches.forEach((m) => allMatches.delete(m));
     }
-    
+
     return Array.from(allMatches);
   }
 
-  private async matchSingle(pattern: string, dirPath: string, options?: GlobOptions): Promise<string[]> {
+  private async matchSingle(
+    pattern: string,
+    dirPath: string,
+    options?: GlobOptions
+  ): Promise<string[]> {
     const results: string[] = [];
     const regex = this.patternToRegex(pattern);
     const isDirectoryPattern = pattern.endsWith('/');
     const includeDot = options?.dot === true;
-    
+
     const walk = async (currentPath: string, relativePath: string = ''): Promise<void> => {
       try {
         const entries = await fs.readdir(currentPath, { withFileTypes: true });
-        
+
         for (const entry of entries) {
           const name = entry.name;
-          
+
           // Skip dot files unless dot option is true
           if (!includeDot && name.startsWith('.')) {
             continue;
           }
-          
+
           const fullPath = path.join(currentPath, name);
           const relPath = relativePath ? path.join(relativePath, name) : name;
           const normalizedPath = relPath.replace(/\\/g, '/');
-          
+
           if (entry.isDirectory()) {
             const dirPath = normalizedPath + '/';
             if (isDirectoryPattern && regex.test(normalizedPath)) {
@@ -88,7 +100,7 @@ export class Glob {
               // Also match directories without trailing slash
               results.push(normalizedPath);
             }
-            
+
             // Continue walking for ** patterns or if pattern includes directories
             if (pattern.includes('**') || pattern.includes('/')) {
               await walk(fullPath, relPath);
@@ -103,30 +115,30 @@ export class Glob {
         // Ignore errors
       }
     };
-    
+
     await walk(dirPath);
     return results;
   }
 
   isMatch(filePath: string, pattern: string | string[], options?: GlobOptions): boolean {
     if (Array.isArray(pattern)) {
-      const includes = pattern.filter(p => !p.startsWith('!'));
-      const excludes = pattern.filter(p => p.startsWith('!')).map(p => p.slice(1));
-      
-      const included = includes.some(p => this.isMatch(filePath, p, options));
-      const excluded = excludes.some(p => this.isMatch(filePath, p, options));
-      
+      const includes = pattern.filter((p) => !p.startsWith('!'));
+      const excludes = pattern.filter((p) => p.startsWith('!')).map((p) => p.slice(1));
+
+      const included = includes.some((p) => this.isMatch(filePath, p, options));
+      const excluded = excludes.some((p) => this.isMatch(filePath, p, options));
+
       return included && !excluded;
     }
-    
+
     const normalizedPath = path.normalize(filePath).replace(/\\/g, '/');
     let testPath = normalizedPath;
-    
+
     if (options?.nocase) {
       testPath = testPath.toLowerCase();
       pattern = pattern.toLowerCase();
     }
-    
+
     // Handle brace expansion
     const expandedPatterns = this.expandBraces(pattern);
     for (const expandedPattern of expandedPatterns) {
@@ -135,18 +147,18 @@ export class Glob {
         return true;
       }
     }
-    
+
     return false;
   }
 
   private patternToRegex(pattern: string): RegExp {
     // Remove trailing slash for directory patterns
     const cleanPattern = pattern.endsWith('/') ? pattern.slice(0, -1) : pattern;
-    
+
     if (this.cache.has(cleanPattern)) {
       return this.cache.get(cleanPattern)!;
     }
-    
+
     // Handle escaped characters first - replace with placeholders
     let expandedPattern = cleanPattern
       .replace(/\\\\/g, '__ESCAPED_BACKSLASH__')
@@ -158,14 +170,21 @@ export class Glob {
       .replace(/\\\}/g, '__ESCAPED_RBRACE__')
       .replace(/\\\(/g, '__ESCAPED_LPAREN__')
       .replace(/\\\)/g, '__ESCAPED_RPAREN__');
-    
+
     // Handle brace expansion like {js,ts} using placeholders to avoid escaping issues
-    if (expandedPattern.includes('{') && expandedPattern.includes('}') && !expandedPattern.includes('__ESCAPED_')) {
+    if (
+      expandedPattern.includes('{') &&
+      expandedPattern.includes('}') &&
+      !expandedPattern.includes('__ESCAPED_')
+    ) {
       const braceMatch = expandedPattern.match(/\{([^}]+)\}/);
       if (braceMatch) {
         const options = braceMatch[1]!.split(',');
         // Use placeholder that won't be escaped
-        expandedPattern = expandedPattern.replace(braceMatch[0], `__BRACE_START__${options.join('__BRACE_OR__')}__BRACE_END__`);
+        expandedPattern = expandedPattern.replace(
+          braceMatch[0],
+          `__BRACE_START__${options.join('__BRACE_OR__')}__BRACE_END__`
+        );
       }
     }
 
@@ -193,7 +212,7 @@ export class Glob {
     // `**/` also matches zero directories: `**/*.js` matches `a.js`.
     regexStr = regexStr.replace(/__DOUBLE_STAR__\//g, '(?:.*/)?');
     regexStr = regexStr.replace(/__DOUBLE_STAR__/g, '.*');
-    
+
     // Replace escaped characters with their literal versions
     regexStr = regexStr
       .replace(/__ESCAPED_BACKSLASH__/g, '\\\\')
@@ -233,23 +252,23 @@ export class Glob {
       includeHidden: false,
       maxDepth: Infinity,
       followSymlinks: false,
-      ...options
+      ...options,
     };
 
     const results: string[] = [];
-    const excludePatterns = opts.excludePaths.map(p => this.patternToRegex(p));
+    const excludePatterns = opts.excludePaths.map((p) => this.patternToRegex(p));
 
     const shouldExclude = (filePath: string): boolean => {
       const normalizedPath = path.normalize(filePath).replace(/\\/g, '/');
-      
+
       if (!opts.includeHidden) {
         const parts = normalizedPath.split('/');
-        if (parts.some(part => part.startsWith('.'))) {
+        if (parts.some((part) => part.startsWith('.'))) {
           return true;
         }
       }
 
-      return excludePatterns.some(regex => regex.test(normalizedPath));
+      return excludePatterns.some((regex) => regex.test(normalizedPath));
     };
 
     const walk = async (currentPath: string, depth: number = 0): Promise<void> => {
@@ -319,7 +338,7 @@ export class Glob {
       }
       return results;
     }
-    
+
     const charRange = pattern.match(/\{([a-z])\.\.([a-z])\}/i);
     if (charRange) {
       const results: string[] = [];
@@ -330,7 +349,7 @@ export class Glob {
       }
       return results;
     }
-    
+
     return this.expandBraces(pattern);
   }
 

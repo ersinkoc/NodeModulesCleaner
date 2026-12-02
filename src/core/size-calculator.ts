@@ -99,20 +99,27 @@ export class SizeCalculator {
   lastErrorCount = 0;
 
   private async statEntry(filePath: string): Promise<
-    { kind: 'size'; stats: { size: number; nlink: number; dev: number | bigint; ino: number | bigint } } | { kind: 'error' }
+    | {
+        kind: 'size';
+        stats: { size: number; nlink: number; dev: number | bigint; ino: number | bigint };
+      }
+    | { kind: 'error' }
   > {
     try {
       // bigint inode numbers: on Windows they can exceed Number.MAX_SAFE_INTEGER.
       const s = await fs.lstat(filePath, { bigint: true });
-      return { kind: 'size', stats: { size: Number(s.size), nlink: Number(s.nlink), dev: s.dev, ino: s.ino } };
+      return {
+        kind: 'size',
+        stats: { size: Number(s.size), nlink: Number(s.nlink), dev: s.dev, ino: s.ino },
+      };
     } catch {
       return { kind: 'error' };
     }
   }
 
-  private async readDir(dir: string): Promise<
-    { kind: 'dir'; dir: string; entries: Dirent[] } | { kind: 'error' }
-  > {
+  private async readDir(
+    dir: string
+  ): Promise<{ kind: 'dir'; dir: string; entries: Dirent[] } | { kind: 'error' }> {
     try {
       return { kind: 'dir', dir, entries: await fs.readdir(dir, { withFileTypes: true }) };
     } catch {
@@ -124,10 +131,7 @@ export class SizeCalculator {
     this.concurrency = Math.max(1, Math.floor(limit));
   }
 
-  async calculateWithProgress(
-    dirPath: string,
-    callback: ProgressCallback
-  ): Promise<number> {
+  async calculateWithProgress(dirPath: string, callback: ProgressCallback): Promise<number> {
     let processedFiles = 0;
     let totalFiles = 0;
 
@@ -142,7 +146,9 @@ export class SizeCalculator {
             count++;
           }
         }
-      } catch { /* unreadable: skip */ }
+      } catch {
+        /* unreadable: skip */
+      }
       return count;
     };
 
@@ -166,9 +172,13 @@ export class SizeCalculator {
               processedFiles++;
               callback(processedFiles, totalFiles, `Processing: ${entry.name}`);
             }
-          } catch { /* unreadable: skip */ }
+          } catch {
+            /* unreadable: skip */
+          }
         }
-      } catch { /* unreadable: skip */ }
+      } catch {
+        /* unreadable: skip */
+      }
 
       return size;
     };
@@ -181,14 +191,14 @@ export class SizeCalculator {
 
   async calculateMultiple(dirPaths: string[]): Promise<Map<string, number>> {
     const results = new Map<string, number>();
-    
+
     const promises = dirPaths.map(async (dirPath) => {
       const size = await this.calculateDirSize(dirPath);
       return { path: dirPath, size };
     });
 
     const sizes = await Promise.all(promises);
-    
+
     for (const { path: dirPath, size } of sizes) {
       results.set(dirPath, size);
     }
@@ -221,13 +231,13 @@ export class SizeCalculator {
   formatSize(bytes: number): string {
     if (bytes === 0) return '0 B';
     if (bytes < 1024) return `${bytes} B`;
-    
+
     const k = 1024;
     const sizes = ['KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k)) - 1;
-    
+
     if (i < 0) return `${bytes} B`;
-    
+
     return `${(bytes / Math.pow(k, i + 1)).toFixed(2)} ${sizes[i]}`;
   }
 
@@ -239,7 +249,7 @@ export class SizeCalculator {
       totalSize: stats.totalSize,
       fileCount: stats.fileCount,
       directoryCount: stats.directoryCount,
-      formattedSize: this.formatSize(stats.totalSize)
+      formattedSize: this.formatSize(stats.totalSize),
     };
   }
 
@@ -250,7 +260,7 @@ export class SizeCalculator {
     return {
       dir1: { path: dir1, size: size1 },
       dir2: { path: dir2, size: size2 },
-      difference: size1 - size2
+      difference: size1 - size2,
     };
   }
 
@@ -264,13 +274,13 @@ export class SizeCalculator {
     const total = 1000000000; // Mock 1GB for testing
     const available = total - size;
     const percentage = (size / total) * 100;
-    
+
     return {
       used: size,
       formattedUsed: this.formatSize(size),
       available,
       total,
-      percentage: percentage.toFixed(2)
+      percentage: percentage.toFixed(2),
     };
   }
 
@@ -279,12 +289,12 @@ export class SizeCalculator {
     const currentSize = await this.calculateDirSize(dirPath);
     const stats = await this.getDirectoryStats(dirPath);
     const lastModified = new Date();
-    
+
     return {
       currentSize,
       formattedSize: this.formatSize(currentSize),
       lastModified,
-      fileCount: stats.fileCount
+      fileCount: stats.fileCount,
     };
   }
 
@@ -319,10 +329,14 @@ export class SizeCalculator {
               if (!largestFile || stats.size > largestFile.size) {
                 largestFile = { path: fullPath, size: stats.size };
               }
-            } catch { /* unreadable: skip */ }
+            } catch {
+              /* unreadable: skip */
+            }
           }
         }
-      } catch { /* unreadable: skip */ }
+      } catch {
+        /* unreadable: skip */
+      }
     };
 
     await processDirectory(dirPath);
@@ -332,7 +346,7 @@ export class SizeCalculator {
       fileCount,
       directoryCount,
       largestFile,
-      averageFileSize: fileCount > 0 ? totalSize / fileCount : 0
+      averageFileSize: fileCount > 0 ? totalSize / fileCount : 0,
     };
   }
 }

@@ -16,10 +16,10 @@ console.log('Watching for changes in:', srcDir);
 function watchFiles(dir, callback) {
   fs.readdir(dir, { withFileTypes: true }, (err, entries) => {
     if (err) return;
-    
-    entries.forEach(entry => {
+
+    entries.forEach((entry) => {
       const fullPath = path.join(dir, entry.name);
-      
+
       if (entry.isDirectory() && entry.name !== 'node_modules') {
         watchFiles(fullPath, callback);
       } else if (entry.isFile() && fullPath.endsWith('.ts')) {
@@ -51,7 +51,7 @@ watchFiles(srcDir, (file) => {
 // Simple HTTP server
 const server = http.createServer((req, res) => {
   let filePath = path.join(PUBLIC_DIR, req.url === '/' ? 'index.html' : req.url);
-  
+
   const extname = path.extname(filePath).toLowerCase();
   const mimeTypes = {
     '.html': 'text/html',
@@ -62,11 +62,11 @@ const server = http.createServer((req, res) => {
     '.jpg': 'image/jpg',
     '.gif': 'image/gif',
     '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon'
+    '.ico': 'image/x-icon',
   };
-  
+
   const contentType = mimeTypes[extname] || 'application/octet-stream';
-  
+
   fs.readFile(filePath, (error, content) => {
     if (error) {
       if (error.code === 'ENOENT') {
@@ -86,7 +86,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   console.log(`Development server running at http://localhost:${PORT}`);
   console.log('Press Ctrl+C to stop\n');
-  
+
   // Initial build
   rebuild();
 });

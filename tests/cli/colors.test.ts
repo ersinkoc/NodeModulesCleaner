@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { colors } from '../../src/cli/colors';
 
 describe('colors', () => {
-  const isColorSupported = process.stdout.isTTY && 
-    (!process.env.NO_COLOR && process.env.TERM !== 'dumb');
+  const isColorSupported =
+    process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
 
   describe('color functions', () => {
     it('should apply red color', () => {
       const result = colors.red('error');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[31m');
         expect(result).toContain('error');
@@ -20,7 +20,7 @@ describe('colors', () => {
 
     it('should apply green color', () => {
       const result = colors.green('success');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[32m');
         expect(result).toContain('success');
@@ -32,7 +32,7 @@ describe('colors', () => {
 
     it('should apply yellow color', () => {
       const result = colors.yellow('warning');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[33m');
         expect(result).toContain('warning');
@@ -44,7 +44,7 @@ describe('colors', () => {
 
     it('should apply blue color', () => {
       const result = colors.blue('info');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[34m');
         expect(result).toContain('info');
@@ -56,7 +56,7 @@ describe('colors', () => {
 
     it('should apply magenta color', () => {
       const result = colors.magenta('special');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[35m');
         expect(result).toContain('special');
@@ -68,7 +68,7 @@ describe('colors', () => {
 
     it('should apply cyan color', () => {
       const result = colors.cyan('highlight');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[36m');
         expect(result).toContain('highlight');
@@ -80,7 +80,7 @@ describe('colors', () => {
 
     it('should apply white color', () => {
       const result = colors.white('text');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[37m');
         expect(result).toContain('text');
@@ -92,7 +92,7 @@ describe('colors', () => {
 
     it('should apply gray color', () => {
       const result = colors.gray('muted');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[90m');
         expect(result).toContain('muted');
@@ -106,7 +106,7 @@ describe('colors', () => {
   describe('style functions', () => {
     it('should apply bold style', () => {
       const result = colors.bold('important');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[1m');
         expect(result).toContain('important');
@@ -118,7 +118,7 @@ describe('colors', () => {
 
     it('should apply dim style', () => {
       const result = colors.dim('subtle');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[2m');
         expect(result).toContain('subtle');
@@ -130,7 +130,7 @@ describe('colors', () => {
 
     it('should apply italic style', () => {
       const result = colors.italic('emphasis');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[3m');
         expect(result).toContain('emphasis');
@@ -142,7 +142,7 @@ describe('colors', () => {
 
     it('should apply underline style', () => {
       const result = colors.underline('link');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[4m');
         expect(result).toContain('link');
@@ -154,7 +154,7 @@ describe('colors', () => {
 
     it('should apply inverse style', () => {
       const result = colors.inverse('inverted');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[7m');
         expect(result).toContain('inverted');
@@ -166,7 +166,7 @@ describe('colors', () => {
 
     it('should apply hidden style', () => {
       const result = colors.hidden('secret');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[8m');
         expect(result).toContain('secret');
@@ -178,7 +178,7 @@ describe('colors', () => {
 
     it('should apply strikethrough style', () => {
       const result = colors.strikethrough('deleted');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[9m');
         expect(result).toContain('deleted');
@@ -192,7 +192,7 @@ describe('colors', () => {
   describe('background colors', () => {
     it('should apply bgRed', () => {
       const result = colors.bgRed('error bg');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[41m');
         expect(result).toContain('error bg');
@@ -204,7 +204,7 @@ describe('colors', () => {
 
     it('should apply bgGreen', () => {
       const result = colors.bgGreen('success bg');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[42m');
         expect(result).toContain('success bg');
@@ -216,7 +216,7 @@ describe('colors', () => {
 
     it('should apply bgYellow', () => {
       const result = colors.bgYellow('warning bg');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[43m');
         expect(result).toContain('warning bg');
@@ -228,7 +228,7 @@ describe('colors', () => {
 
     it('should apply bgBlue', () => {
       const result = colors.bgBlue('info bg');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[44m');
         expect(result).toContain('info bg');
@@ -242,7 +242,7 @@ describe('colors', () => {
   describe('combination styles', () => {
     it('should combine multiple styles', () => {
       const result = colors.bold(colors.red('error'));
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[1m');
         expect(result).toContain('\x1b[31m');
@@ -254,7 +254,7 @@ describe('colors', () => {
 
     it('should handle nested styles', () => {
       const result = colors.underline(colors.bold(colors.blue('link')));
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[4m');
         expect(result).toContain('\x1b[1m');
@@ -269,7 +269,7 @@ describe('colors', () => {
   describe('reset function', () => {
     it('should reset all styles', () => {
       const result = colors.reset('reset text');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[0m');
         expect(result).toContain('reset text');
@@ -283,7 +283,7 @@ describe('colors', () => {
     it('should remove ANSI codes', () => {
       const colored = colors.red(colors.bold('test'));
       const stripped = colors.strip(colored);
-      
+
       expect(stripped).toBe('test');
       expect(stripped).not.toContain('\x1b');
     });
@@ -291,14 +291,14 @@ describe('colors', () => {
     it('should handle plain text', () => {
       const plain = 'plain text';
       const stripped = colors.strip(plain);
-      
+
       expect(stripped).toBe('plain text');
     });
 
     it('should handle complex ANSI sequences', () => {
       const complex = '\x1b[1m\x1b[31mError:\x1b[0m \x1b[33mWarning\x1b[0m';
       const stripped = colors.strip(complex);
-      
+
       expect(stripped).toBe('Error: Warning');
     });
   });
@@ -318,7 +318,7 @@ describe('colors', () => {
       } else {
         delete process.env.NO_COLOR;
       }
-      
+
       if (originalTerm !== undefined) {
         process.env.TERM = originalTerm;
       } else {
@@ -328,22 +328,22 @@ describe('colors', () => {
 
     it('should respect NO_COLOR environment variable', async () => {
       process.env.NO_COLOR = '1';
-      
+
       // Re-import to apply env change
       vi.resetModules();
       const { colors: noColorInstance } = await import('../../src/cli/colors');
-      
+
       const result = noColorInstance.red('test');
       expect(result).toBe('test');
     });
 
     it('should respect TERM=dumb', async () => {
       process.env.TERM = 'dumb';
-      
+
       // Re-import to apply env change
       vi.resetModules();
       const { colors: dumbTermInstance } = await import('../../src/cli/colors');
-      
+
       const result = dumbTermInstance.red('test');
       expect(result).toBe('test');
     });
@@ -352,7 +352,7 @@ describe('colors', () => {
   describe('edge cases', () => {
     it('should handle empty strings', () => {
       const result = colors.red('');
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[31m');
         expect(result).toContain('\x1b[0m');
@@ -364,7 +364,7 @@ describe('colors', () => {
     it('should handle multiline text', () => {
       const multiline = 'line1\nline2\nline3';
       const result = colors.green(multiline);
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[32m');
         expect(result).toContain('line1\nline2\nline3');
@@ -377,7 +377,7 @@ describe('colors', () => {
     it('should handle special characters', () => {
       const special = '!@#$%^&*()[]{}|\\";\'<>?,./';
       const result = colors.yellow(special);
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[33m');
         expect(result).toContain(special);
@@ -390,7 +390,7 @@ describe('colors', () => {
     it('should handle Unicode characters', () => {
       const unicode = '✓ ✗ → ← ↑ ↓ ⚠ ⚡ ★ ☆';
       const result = colors.cyan(unicode);
-      
+
       if (isColorSupported) {
         expect(result).toContain('\x1b[36m');
         expect(result).toContain(unicode);

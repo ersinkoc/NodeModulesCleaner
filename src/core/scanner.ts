@@ -16,7 +16,13 @@ interface PackageJsonFields {
 
 /** Project files whose changes mean the project (and its node_modules) is in use. */
 const PROJECT_ACTIVITY_FILES = [
-  'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock'
+  'package.json',
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lockb',
+  'bun.lock',
 ];
 
 /**
@@ -32,9 +38,9 @@ export async function lastActivity(nodeModulesPath: string, directoryMtime: Date
     if (stats && stats.mtimeMs > newest) newest = stats.mtimeMs;
   };
   const entries = await readdir(nodeModulesPath).catch((): string[] => []);
-  await Promise.all(entries.map(entry => consider(path.join(nodeModulesPath, entry))));
+  await Promise.all(entries.map((entry) => consider(path.join(nodeModulesPath, entry))));
   const projectPath = path.dirname(nodeModulesPath);
-  await Promise.all(PROJECT_ACTIVITY_FILES.map(file => consider(path.join(projectPath, file))));
+  await Promise.all(PROJECT_ACTIVITY_FILES.map((file) => consider(path.join(projectPath, file))));
   return new Date(newest);
 }
 
@@ -46,7 +52,7 @@ export class Scanner {
       includeHidden: false,
       parallel: true,
       showProgress: false,
-      ...options
+      ...options,
     };
 
     const root = path.resolve(rootPath);
@@ -78,7 +84,7 @@ export class Scanner {
       const relative = path.relative(rootPath, dirPath);
       if (!options.includeHidden) {
         const parts = relative.split(path.sep);
-        if (parts.some(part => part.startsWith('.') && part !== '.' && part !== '..')) {
+        if (parts.some((part) => part.startsWith('.') && part !== '.' && part !== '..')) {
           return true;
         }
       }
@@ -110,7 +116,8 @@ export class Scanner {
       } catch (caught) {
         const error = caught as NodeJS.ErrnoException;
         // A path removed while scanning (or a file given as the root) is not unreadable.
-        if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') options.onUnreadable?.(currentPath, error);
+        if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR')
+          options.onUnreadable?.(currentPath, error);
         return;
       }
 
@@ -138,7 +145,9 @@ export class Scanner {
   private async scanParallel(paths: string[]): Promise<NodeModulesInfo[]> {
     // Bounded: each node_modules walk already runs several operations in parallel.
     const limit = 4;
-    const results: Array<NodeModulesInfo | null> = new Array<NodeModulesInfo | null>(paths.length).fill(null);
+    const results: Array<NodeModulesInfo | null> = new Array<NodeModulesInfo | null>(
+      paths.length
+    ).fill(null);
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < paths.length) {
@@ -152,14 +161,14 @@ export class Scanner {
 
   private async scanSequential(paths: string[]): Promise<NodeModulesInfo[]> {
     const results: NodeModulesInfo[] = [];
-    
+
     for (const p of paths) {
       const info = await this.scanSingleNodeModules(p);
       if (info) {
         results.push(info);
       }
     }
-    
+
     return results;
   }
 
@@ -181,7 +190,7 @@ export class Scanner {
         lastModified: await lastActivity(nodeModulesPath, stats.mtime),
         packages,
         projectName,
-        projectPath
+        projectPath,
       };
     } catch (error) {
       console.error(`Error scanning ${nodeModulesPath}:`, error);
@@ -191,22 +200,26 @@ export class Scanner {
 
   private async getPackages(nodeModulesPath: string): Promise<PackageInfo[]> {
     const packages: PackageInfo[] = [];
-    
+
     try {
       const entries = await fileUtils.readDirectoryWithTypes(nodeModulesPath);
-      
+
       for (const entry of entries) {
         // Symlinked packages (pnpm, workspaces) are listed too; only reading follows them.
-        if (!(entry.isDirectory() || entry.isSymbolicLink()) || entry.name.startsWith('.')) continue;
-        
+        if (!(entry.isDirectory() || entry.isSymbolicLink()) || entry.name.startsWith('.'))
+          continue;
+
         const packagePath = path.join(nodeModulesPath, entry.name);
-        
+
         if (entry.name.startsWith('@')) {
           const scopedEntries = await fileUtils.readDirectoryWithTypes(packagePath);
           for (const scopedEntry of scopedEntries) {
             if (scopedEntry.isDirectory() || scopedEntry.isSymbolicLink()) {
               const scopedPackagePath = path.join(packagePath, scopedEntry.name);
-              const info = await this.getPackageInfo(scopedPackagePath, `${entry.name}/${scopedEntry.name}`);
+              const info = await this.getPackageInfo(
+                scopedPackagePath,
+                `${entry.name}/${scopedEntry.name}`
+              );
               if (info) packages.push(info);
             }
           }
@@ -218,28 +231,32 @@ export class Scanner {
     } catch (error) {
       console.error(`Error reading packages from ${nodeModulesPath}:`, error);
     }
-    
+
     return packages;
   }
 
-  private async getPackageInfo(packagePath: string, packageName: string): Promise<PackageInfo | null> {
+  private async getPackageInfo(
+    packagePath: string,
+    packageName: string
+  ): Promise<PackageInfo | null> {
     try {
       const packageJsonPath = path.join(packagePath, 'package.json');
-      
-      if (!await fileUtils.exists(packageJsonPath)) {
+
+      if (!(await fileUtils.exists(packageJsonPath))) {
         return null;
       }
-      
+
       const packageJson = await fileUtils.readJson<PackageJsonFields>(packageJsonPath);
       const size = await sizeCalculator.calculateDirSize(packagePath);
-      
+
       return {
         name: packageName,
         version: packageJson.version || 'unknown',
         size,
-        dependencies: Object.keys(packageJson.dependencies || {}).length +
-                     Object.keys(packageJson.devDependencies || {}).length,
-        path: packagePath
+        dependencies:
+          Object.keys(packageJson.dependencies || {}).length +
+          Object.keys(packageJson.devDependencies || {}).length,
+        path: packagePath,
       };
     } catch {
       return null;
@@ -249,46 +266,50 @@ export class Scanner {
   private async getProjectName(projectPath: string): Promise<string | undefined> {
     try {
       const packageJsonPath = path.join(projectPath, 'package.json');
-      
+
       if (await fileUtils.exists(packageJsonPath)) {
         const packageJson = await fileUtils.readJson<PackageJsonFields>(packageJsonPath);
         return packageJson.name;
       }
-    } catch { /* unreadable: skip */ }
-    
+    } catch {
+      /* unreadable: skip */
+    }
+
     return path.basename(projectPath);
   }
 
   async findAllProjects(rootPath: string, maxDepth: number = 5): Promise<string[]> {
     const projects: string[] = [];
     const visited = new Set<string>();
-    
+
     const walk = async (currentPath: string, depth: number = 0): Promise<void> => {
       if (depth > maxDepth) return;
-      
+
       const normalizedPath = path.normalize(currentPath);
       if (visited.has(normalizedPath)) return;
       visited.add(normalizedPath);
-      
+
       const packageJsonPath = path.join(currentPath, 'package.json');
       if (await fileUtils.exists(packageJsonPath)) {
         projects.push(currentPath);
       }
-      
+
       try {
         const entries = await fileUtils.readDirectoryWithTypes(currentPath);
-        
+
         for (const entry of entries) {
           if (!entry.isDirectory()) continue;
           if (entry.name === 'node_modules') continue;
           if (entry.name.startsWith('.')) continue;
-          
+
           const fullPath = path.join(currentPath, entry.name);
           await walk(fullPath, depth + 1);
         }
-      } catch { /* unreadable: skip */ }
+      } catch {
+        /* unreadable: skip */
+      }
     };
-    
+
     await walk(rootPath);
     return projects;
   }

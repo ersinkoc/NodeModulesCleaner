@@ -15,79 +15,85 @@ export const scanCommand: CommandHandler = {
       alias: 'd',
       type: 'number',
       description: 'Maximum directory depth to scan',
-      default: 10
+      default: 10,
     },
     {
       name: 'hidden',
       type: 'boolean',
       description: 'Include hidden directories',
-      default: false
+      default: false,
     },
     {
       name: 'json',
       alias: 'j',
       type: 'boolean',
       description: 'Output results as JSON',
-      default: false
+      default: false,
     },
     {
       name: 'sort',
       alias: 's',
       type: 'string',
       description: 'Sort by: size, age (oldest first), name, packages',
-      default: 'size'
+      default: 'size',
     },
     {
       name: 'limit',
       alias: 'l',
       type: 'number',
-      description: 'Show at most N results'
+      description: 'Show at most N results',
     },
     {
       name: 'min-size',
       type: 'number',
-      description: 'Only node_modules of at least N MB'
+      description: 'Only node_modules of at least N MB',
     },
     {
       name: 'exclude',
       alias: 'e',
       type: 'string',
-      description: 'Comma-separated glob patterns of paths to skip (e.g. "**/vendor/**")'
+      description: 'Comma-separated glob patterns of paths to skip (e.g. "**/vendor/**")',
     },
     {
       name: 'verbose',
       type: 'boolean',
       description: 'List the directories that could not be read',
-      default: false
-    }
+      default: false,
+    },
   ],
   execute: async (args: ParsedArgs) => {
     const targetPath = args.args[0] || process.cwd();
     const absolutePath = path.resolve(targetPath);
     const json = Boolean(args.options.json);
     // With --json, stdout carries only the JSON document; messages go to stderr.
-    const log = json ? (...a: unknown[]) => console.error(...a) : (...a: unknown[]) => console.log(...a);
+    const log = json
+      ? (...a: unknown[]) => console.error(...a)
+      : (...a: unknown[]) => console.log(...a);
 
     log(colors.cyan(`Scanning for node_modules in: ${absolutePath}\n`));
 
     if (!json) spinner.start('Scanning directories...');
 
     try {
-      const excludePaths = typeof args.options.exclude === 'string'
-        ? args.options.exclude.split(',').map((p: string) => p.trim()).filter(Boolean)
-        : [];
+      const excludePaths =
+        typeof args.options.exclude === 'string'
+          ? args.options.exclude
+              .split(',')
+              .map((p: string) => p.trim())
+              .filter(Boolean)
+          : [];
       const unreadable: string[] = [];
       let results = await scanner.scan(absolutePath, {
         maxDepth: args.options.depth as number | undefined,
         includeHidden: args.options.hidden as boolean | undefined,
         parallel: true,
         onUnreadable: (dirPath) => unreadable.push(dirPath),
-        ...(excludePaths.length > 0 ? { excludePaths } : {})
+        ...(excludePaths.length > 0 ? { excludePaths } : {}),
       });
 
       if (typeof args.options['min-size'] === 'number') {
         const threshold = args.options['min-size'] * 1024 * 1024;
-        results = results.filter(r => r.size >= threshold);
+        results = results.filter((r) => r.size >= threshold);
       }
 
       if (json) {
@@ -140,7 +146,7 @@ export const scanCommand: CommandHandler = {
       console.log(`  Total node_modules: ${colors.cyan(results.length.toString())}`);
       console.log(`  Total size: ${colors.yellow(fileUtils.formatBytes(totalSize))}`);
       console.log(`  Total packages: ${colors.green(totalPackages.toString())}`);
-      
+
       if (totalSize > 1024 * 1024 * 1024) {
         console.log('\n' + colors.warning('Consider running "nmc clean" to free up disk space.'));
       }
@@ -149,18 +155,26 @@ export const scanCommand: CommandHandler = {
       console.error(colors.error(`Error: ${String(error)}`));
       process.exitCode = 1;
     }
-  }
+  },
 };
 
 /**
  * Tell the user about directories the scan could not read: node_modules below them
  * were not found. The paths are listed when `list` is set (--verbose, --json).
  */
-export function reportUnreadable(paths: readonly string[], list: boolean, log: (...a: unknown[]) => void): void {
+export function reportUnreadable(
+  paths: readonly string[],
+  list: boolean,
+  log: (...a: unknown[]) => void
+): void {
   if (paths.length === 0) return;
   const count = paths.length === 1 ? '1 directory' : `${paths.length} directories`;
-  log(colors.warning(`${count} could not be read and ${paths.length === 1 ? 'was' : 'were'} skipped` +
-    (list ? ':' : ' (run "nmc scan --verbose" to list them)')));
+  log(
+    colors.warning(
+      `${count} could not be read and ${paths.length === 1 ? 'was' : 'were'} skipped` +
+        (list ? ':' : ' (run "nmc scan --verbose" to list them)')
+    )
+  );
   if (list) {
     for (const dirPath of paths) log(colors.gray(`  ${dirPath}`));
   }
@@ -168,13 +182,13 @@ export function reportUnreadable(paths: readonly string[], list: boolean, log: (
 
 function displayResults(results: NodeModulesInfo[]): void {
   console.log('');
-  
-  const tableData = results.slice(0, 20).map(r => ({
+
+  const tableData = results.slice(0, 20).map((r) => ({
     project: r.projectName || path.basename(r.projectPath),
     size: r.sizeFormatted,
     packages: r.packageCount,
     age: formatAge(r.lastModified),
-    path: truncatePath(r.projectPath, 50)
+    path: truncatePath(r.projectPath, 50),
   }));
 
   const table = createSimpleTable(tableData, [
@@ -182,7 +196,7 @@ function displayResults(results: NodeModulesInfo[]): void {
     { key: 'size', header: 'Size', width: 10, align: 'right' },
     { key: 'packages', header: 'Packages', width: 10, align: 'right' },
     { key: 'age', header: 'Age', width: 12, align: 'right' },
-    { key: 'path', header: 'Path', width: 50 }
+    { key: 'path', header: 'Path', width: 50 },
   ]);
 
   console.log(table);
@@ -194,22 +208,22 @@ function displayResults(results: NodeModulesInfo[]): void {
 
 function formatAge(date: Date): string {
   const days = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
-  
+
   if (days === 0) return 'Today';
   if (days === 1) return '1 day';
   if (days < 7) return `${days} days`;
   if (days < 30) return `${Math.floor(days / 7)} weeks`;
   if (days < 365) return `${Math.floor(days / 30)} months`;
-  
+
   return `${Math.floor(days / 365)} years`;
 }
 
 function truncatePath(filePath: string, maxLength: number): string {
   if (filePath.length <= maxLength) return filePath;
-  
+
   const parts = filePath.split(path.sep);
   let result = parts[parts.length - 1]!;
-  
+
   for (let i = parts.length - 2; i >= 0; i--) {
     const newResult = path.join(parts[i]!, result);
     if (newResult.length > maxLength - 3) {
@@ -217,6 +231,6 @@ function truncatePath(filePath: string, maxLength: number): string {
     }
     result = newResult;
   }
-  
+
   return result;
 }

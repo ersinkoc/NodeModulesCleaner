@@ -1,4 +1,9 @@
-import { type ParsedArgs, type CommandHandler, type OptionConfig, type OptionValue } from '../types/index';
+import {
+  type ParsedArgs,
+  type CommandHandler,
+  type OptionConfig,
+  type OptionValue,
+} from '../types/index';
 
 export class ArgParser {
   private commands = new Map<string, CommandHandler>();
@@ -20,13 +25,15 @@ export class ArgParser {
 
   option(flags: string, description: string, defaultValue?: string): this {
     const parts = flags.split(/[, ]+/);
-    const shortFlag = parts.find(p => p.startsWith('-') && !p.startsWith('--'));
-    const longFlag = parts.find(p => p.startsWith('--'));
-    
+    const shortFlag = parts.find((p) => p.startsWith('-') && !p.startsWith('--'));
+    const longFlag = parts.find((p) => p.startsWith('--'));
+
     const hasValue = flags.includes('<') || flags.includes('[');
-    const name = longFlag ? longFlag.replace('--', '').replace(/\s*<.*>|\s*\[.*\]/, '') : shortFlag?.replace('-', '') || '';
+    const name = longFlag
+      ? longFlag.replace('--', '').replace(/\s*<.*>|\s*\[.*\]/, '')
+      : shortFlag?.replace('-', '') || '';
     const alias = shortFlag ? shortFlag.replace('-', '') : undefined;
-    
+
     // Store the original option name (including 'no-' prefix if present)
     this.addGlobalOption({
       name,
@@ -34,17 +41,21 @@ export class ArgParser {
       description,
       type: hasValue ? 'string' : 'boolean',
       default: defaultValue,
-      flags: flags // Store original flags for help text
+      flags: flags, // Store original flags for help text
     });
-    
+
     return this;
   }
 
-  command(cmd: string, description: string, handler: (args: string[], options?: Record<string, OptionValue>) => void): this {
+  command(
+    cmd: string,
+    description: string,
+    handler: (args: string[], options?: Record<string, OptionValue>) => void
+  ): this {
     const parts = cmd.split(' ');
     const commandName = parts[0]!;
     const cmdArgs = parts.slice(1);
-    
+
     this.addCommand(commandName, {
       name: cmd, // Store full command string for help text
       description,
@@ -54,9 +65,9 @@ export class ArgParser {
         const commandArgs = parsedArgs.args.slice(0, cmdArgs.length);
         handler(commandArgs, parsedArgs.options);
       },
-      options: []
+      options: [],
     });
-    
+
     return this;
   }
 
@@ -67,7 +78,7 @@ export class ArgParser {
       name: 'version',
       alias: 'V',
       description: 'Show version number',
-      type: 'boolean'
+      type: 'boolean',
     });
     return this;
   }
@@ -79,17 +90,17 @@ export class ArgParser {
 
   help(): string {
     const lines: string[] = [];
-    
+
     if (this.descriptionString) {
       lines.push(this.descriptionString);
       lines.push('');
     }
-    
+
     if (this.versionString) {
       lines.push(`Version: ${this.versionString}`);
       lines.push('');
     }
-    
+
     if (this.globalOptions.size > 0) {
       lines.push('Options:');
       for (const [name, option] of this.globalOptions) {
@@ -104,7 +115,7 @@ export class ArgParser {
       }
       lines.push('');
     }
-    
+
     if (this.commands.size > 0) {
       lines.push('Commands:');
       for (const cmd of this.commands.values()) {
@@ -112,7 +123,7 @@ export class ArgParser {
         lines.push(`  ${cmd.name.padEnd(25)} ${cmd.description || ''}`);
       }
     }
-    
+
     return lines.join('\n');
   }
 
@@ -123,7 +134,7 @@ export class ArgParser {
       options: {},
       flags: new Set(),
       unknownOptions: [],
-      errors: []
+      errors: [],
     };
     // Options are stored under their declared name (e.g. 'dry-run') and, when
     // different, under the camelCase form (e.g. 'dryRun'), so both lookups work.
@@ -141,19 +152,23 @@ export class ArgParser {
       setOption(name, value);
     };
     const looksLikeValue = (next: string | undefined, option: OptionConfig): boolean =>
-      next !== undefined && (!next.startsWith('-') || (option.type === 'number' && /^-\d/.test(next)));
+      next !== undefined &&
+      (!next.startsWith('-') || (option.type === 'number' && /^-\d/.test(next)));
 
     let i = 0;
-    
+
     // Skip 'node' and 'script' arguments if present
-    if (args.length >= 2 && (args[0] === 'node' || args[0]!.endsWith('node') || args[0]!.endsWith('node.exe'))) {
+    if (
+      args.length >= 2 &&
+      (args[0] === 'node' || args[0]!.endsWith('node') || args[0]!.endsWith('node.exe'))
+    ) {
       i = 2; // Skip node and script name
     }
-    
+
     // Check if the first non-skipped arg looks like a command (check if it's registered)
     if (i < args.length && !args[i]!.startsWith('-')) {
       const possibleCommand = args[i]!;
-      
+
       // Only treat it as a command if it's registered
       if (this.commands.has(possibleCommand)) {
         result.command = possibleCommand;
@@ -163,11 +178,11 @@ export class ArgParser {
 
     const command = this.commands.get(result.command);
     const availableOptions = new Map<string, OptionConfig>();
-    
+
     for (const [name, option] of this.globalOptions) {
       availableOptions.set(name, option);
     }
-    
+
     if (command && command.options) {
       for (const option of command.options) {
         availableOptions.set(option.name, option);
@@ -178,33 +193,33 @@ export class ArgParser {
     }
 
     let stopParsing = false;
-    
+
     while (i < args.length) {
       const arg = args[i]!;
-      
+
       // Handle double dash separator
       if (arg === '--') {
         stopParsing = true;
         i++;
         continue;
       }
-      
+
       // After --, treat everything as arguments
       if (stopParsing) {
         result.args.push(arg);
         i++;
         continue;
       }
-      
+
       if (arg.startsWith('--')) {
         const key = arg.slice(2);
         const equalIndex = key.indexOf('=');
-        
+
         if (equalIndex > -1) {
           const optionName = key.slice(0, equalIndex);
           const value = key.slice(equalIndex + 1);
           const option = availableOptions.get(optionName);
-          
+
           if (option) {
             takeValue(optionName, option, value);
           } else {
@@ -216,11 +231,11 @@ export class ArgParser {
           // Handle negated options like --no-color
           const optionKey = key;
           const setValue = true;
-          
+
           if (key.startsWith('no-')) {
             const positiveKey = key.slice(3);
             const negatedOption = availableOptions.get(key);
-            
+
             if (negatedOption) {
               // Option was registered as --no-xxx
               result.flags.add(positiveKey);
@@ -237,9 +252,9 @@ export class ArgParser {
               continue;
             }
           }
-          
+
           const option = availableOptions.get(optionKey);
-          
+
           if (!option) {
             // Unknown option - kept as an argument for compatibility, but reported
             // so callers can reject it instead of silently ignoring a typo.
@@ -247,7 +262,7 @@ export class ArgParser {
             result.args.push(arg);
           } else {
             const camelKey = this.toCamelCase(optionKey);
-            
+
             if (option.type === 'boolean') {
               result.flags.add(camelKey);
               setOption(optionKey, setValue);
@@ -264,7 +279,7 @@ export class ArgParser {
         }
       } else if (arg.startsWith('-')) {
         const flags = arg.slice(1);
-        
+
         for (let j = 0; j < flags.length; j++) {
           const flag = flags[j]!;
           const fullName = this.aliases.get(flag) || flag;
@@ -292,7 +307,7 @@ export class ArgParser {
         // Non-option argument
         result.args.push(arg);
       }
-      
+
       i++;
     }
 
@@ -320,7 +335,7 @@ export class ArgParser {
         return value;
     }
   }
-  
+
   private toCamelCase(str: string): string {
     return str.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
   }
@@ -339,7 +354,7 @@ export class ArgParser {
       if (command) {
         console.log(`\nUsage: nmc ${command.name} [options]\n`);
         console.log(command.description + '\n');
-        
+
         if (command.options && command.options.length > 0) {
           console.log('Options:');
           for (const option of command.options) {
@@ -356,18 +371,18 @@ export class ArgParser {
       console.log('\nNodeModulesCleaner - Zero-dependency tool for managing node_modules\n');
       console.log('Usage: nmc <command> [options]\n');
       console.log('Commands:');
-      
+
       for (const command of this.commands.values()) {
         console.log(`  ${command.name.padEnd(12)} ${command.description}`);
       }
-      
+
       console.log('\nGlobal Options:');
       for (const [name, option] of this.globalOptions) {
         const alias = option.alias ? `, -${option.alias}` : '';
         console.log(`  --${name}${alias}`);
         console.log(`      ${option.description}\n`);
       }
-      
+
       console.log('Run "nmc <command> --help" for command-specific help.\n');
     }
   }

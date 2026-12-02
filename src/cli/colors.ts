@@ -7,7 +7,7 @@ export class Colors {
   private static readonly INVERSE = '\x1b[7m';
   private static readonly HIDDEN = '\x1b[8m';
   private static readonly STRIKETHROUGH = '\x1b[9m';
-  
+
   private static readonly BLACK = '\x1b[30m';
   private static readonly RED = '\x1b[31m';
   private static readonly GREEN = '\x1b[32m';
@@ -17,7 +17,7 @@ export class Colors {
   private static readonly CYAN = '\x1b[36m';
   private static readonly WHITE = '\x1b[37m';
   private static readonly GRAY = '\x1b[90m';
-  
+
   private static readonly BG_BLACK = '\x1b[40m';
   private static readonly BG_RED = '\x1b[41m';
   private static readonly BG_GREEN = '\x1b[42m';

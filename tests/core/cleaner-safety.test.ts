@@ -6,7 +6,11 @@ import * as path from 'path';
 import { Cleaner } from '../../src/core/cleaner';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 
-const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+const exists = (p: string) =>
+  fs.lstat(p).then(
+    () => true,
+    () => false
+  );
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
 // Every path in this file lives under TEST_FIXTURES_DIR (a fresh mkdtemp per file).
@@ -20,7 +24,10 @@ describe('Cleaner deletion safety', () => {
   });
 
   it('dry run deletes nothing and reports what it would delete', async () => {
-    const project = await createTestProject(path.relative(TEST_FIXTURES_DIR, path.join(base, 'dry')), ['a', 'b']);
+    const project = await createTestProject(
+      path.relative(TEST_FIXTURES_DIR, path.join(base, 'dry')),
+      ['a', 'b']
+    );
     const target = path.join(project, 'node_modules');
     const before = fsSync.readdirSync(target);
 
@@ -60,7 +67,9 @@ describe('Cleaner deletion safety', () => {
     expect(result.cleaned).toEqual([link]);
     expect(result.savedSpace).toBe(0); // unlinking frees nothing
     expect(await exists(link)).toBe(false);
-    await expect(fs.readFile(path.join(realStore, 'pkg', 'index.js'), 'utf8')).resolves.toHaveLength(5000);
+    await expect(
+      fs.readFile(path.join(realStore, 'pkg', 'index.js'), 'utf8')
+    ).resolves.toHaveLength(5000);
   });
 
   it('refuses directories not named node_modules, even with force', async () => {
@@ -108,7 +117,11 @@ describe('Cleaner deletion safety', () => {
   });
 
   it('applies .gitignore files like git: comments and negations, and the nearest .git upward', async () => {
-    const repo = async (name: string, files: Record<string, string | null>, nm: string): Promise<string> => {
+    const repo = async (
+      name: string,
+      files: Record<string, string | null>,
+      nm: string
+    ): Promise<string> => {
       const root = path.join(base, name);
       for (const [rel, content] of Object.entries(files)) {
         if (content === null) await fs.mkdir(path.join(root, rel), { recursive: true });
@@ -122,20 +135,71 @@ describe('Cleaner deletion safety', () => {
     };
     const valid = async (target: string) => (await cleaner.validateBeforeClean(target)).valid;
 
-    expect(await valid(await repo('commented', { '.git': null, '.gitignore': '# node_modules\n' }, 'node_modules'))).toBe(false);
-    expect(await valid(await repo('negated', { '.git': null, '.gitignore': 'node_modules\n!node_modules\n' }, 'node_modules'))).toBe(false);
+    expect(
+      await valid(
+        await repo('commented', { '.git': null, '.gitignore': '# node_modules\n' }, 'node_modules')
+      )
+    ).toBe(false);
+    expect(
+      await valid(
+        await repo(
+          'negated',
+          { '.git': null, '.gitignore': 'node_modules\n!node_modules\n' },
+          'node_modules'
+        )
+      )
+    ).toBe(false);
     // Monorepo: .git (and .gitignore) at the repository root, node_modules in a package.
-    expect(await valid(await repo('mono-tracked', { '.git': null, '.gitignore': 'dist\n' }, 'packages/a/node_modules'))).toBe(false);
-    expect(await valid(await repo('mono-anchored', { '.git': null, '.gitignore': '/node_modules\n' }, 'packages/a/node_modules'))).toBe(false);
-    expect(await valid(await repo('mono-ignored', { '.git': null, '.gitignore': 'node_modules/\n' }, 'packages/a/node_modules'))).toBe(true);
-    expect(await valid(await repo('mono-package', { '.git': null, 'packages/a/.gitignore': 'node_modules\n' }, 'packages/a/node_modules'))).toBe(true);
+    expect(
+      await valid(
+        await repo(
+          'mono-tracked',
+          { '.git': null, '.gitignore': 'dist\n' },
+          'packages/a/node_modules'
+        )
+      )
+    ).toBe(false);
+    expect(
+      await valid(
+        await repo(
+          'mono-anchored',
+          { '.git': null, '.gitignore': '/node_modules\n' },
+          'packages/a/node_modules'
+        )
+      )
+    ).toBe(false);
+    expect(
+      await valid(
+        await repo(
+          'mono-ignored',
+          { '.git': null, '.gitignore': 'node_modules/\n' },
+          'packages/a/node_modules'
+        )
+      )
+    ).toBe(true);
+    expect(
+      await valid(
+        await repo(
+          'mono-package',
+          { '.git': null, 'packages/a/.gitignore': 'node_modules\n' },
+          'packages/a/node_modules'
+        )
+      )
+    ).toBe(true);
   });
 
   it('deduplicates repeated targets', async () => {
-    const project = await createTestProject(path.relative(TEST_FIXTURES_DIR, path.join(base, 'dup')), ['a']);
+    const project = await createTestProject(
+      path.relative(TEST_FIXTURES_DIR, path.join(base, 'dup')),
+      ['a']
+    );
     const target = path.join(project, 'node_modules');
 
-    const result = await cleaner.clean([target, target + path.sep, path.join(project, '.', 'node_modules')]);
+    const result = await cleaner.clean([
+      target,
+      target + path.sep,
+      path.join(project, '.', 'node_modules'),
+    ]);
 
     expect(result.cleaned).toEqual([target]);
     expect(result.failed).toEqual([]);
@@ -163,7 +227,10 @@ describe('Cleaner deletion safety', () => {
   });
 
   it('does not delete when the backup fails', async () => {
-    const project = await createTestProject(path.relative(TEST_FIXTURES_DIR, path.join(base, 'bk')), ['a']);
+    const project = await createTestProject(
+      path.relative(TEST_FIXTURES_DIR, path.join(base, 'bk')),
+      ['a']
+    );
     const target = path.join(project, 'node_modules');
     const spy = vi.spyOn(cleaner, 'backup').mockRejectedValue(new Error('disk full'));
 
@@ -196,12 +263,24 @@ describe('Cleaner deletion safety', () => {
       sizeFormatted: '1 B',
       packageCount: 1,
       lastModified: new Date(Date.now() - days * 86400000),
-      packages: [{ name: 'react', version: '18.0.0', size: 1, dependencies: 0, path: `/x/${name}/node_modules/react` }],
-      projectPath: `/x/${name}`
+      packages: [
+        {
+          name: 'react',
+          version: '18.0.0',
+          size: 1,
+          dependencies: 0,
+          path: `/x/${name}/node_modules/react`,
+        },
+      ],
+      projectPath: `/x/${name}`,
     });
 
-    const selected = await cleaner.selectDuplicateTargets([mk('new', 1), mk('old', 10), mk('older', 20)]);
+    const selected = await cleaner.selectDuplicateTargets([
+      mk('new', 1),
+      mk('old', 10),
+      mk('older', 20),
+    ]);
 
-    expect(selected.map(s => s.projectPath).sort()).toEqual(['/x/old', '/x/older']);
+    expect(selected.map((s) => s.projectPath).sort()).toEqual(['/x/old', '/x/older']);
   });
 });

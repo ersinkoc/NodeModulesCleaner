@@ -5,7 +5,9 @@
   'use strict';
 
   var results = [];
-  var $ = function (id) { return document.getElementById(id); };
+  var $ = function (id) {
+    return document.getElementById(id);
+  };
 
   function formatBytes(bytes) {
     if (!bytes) return '0 B';
@@ -30,8 +32,12 @@
     show('error', false);
   }
 
-  window.hideError = function () { show('error', false); };
-  window.hideSuccess = function () { show('success', false); };
+  window.hideError = function () {
+    show('error', false);
+  };
+  window.hideSuccess = function () {
+    show('success', false);
+  };
 
   function setLoading(text) {
     $('loadingText').textContent = text || '';
@@ -74,7 +80,9 @@
       var check = document.createElement('input');
       check.type = 'checkbox';
       check.dataset.index = String(index);
-      check.addEventListener('change', function () { updateCleanButton(false); });
+      check.addEventListener('change', function () {
+        updateCleanButton(false);
+      });
       var first = document.createElement('td');
       first.appendChild(check);
       row.appendChild(first);
@@ -101,7 +109,11 @@
     return fetch(url, options).then(function (response) {
       return response.json().then(function (data) {
         if (!response.ok || data.success === false) {
-          var message = (data && (data.error || (data.result && data.result.errors && data.result.errors.join('; ')))) || response.statusText;
+          var message =
+            (data &&
+              (data.error ||
+                (data.result && data.result.errors && data.result.errors.join('; ')))) ||
+            response.statusText;
           var error = new Error(message);
           error.data = data;
           throw error;
@@ -115,7 +127,7 @@
     return request(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
   }
 
@@ -128,8 +140,12 @@
         render();
         hideError();
       })
-      .catch(function (error) { showError('Scan failed: ' + error.message); })
-      .then(function () { setLoading(''); });
+      .catch(function (error) {
+        showError('Scan failed: ' + error.message);
+      })
+      .then(function () {
+        setLoading('');
+      });
   }
 
   function analyze() {
@@ -138,23 +154,45 @@
       .then(function (data) {
         var stats = data.analysis.statistics;
         var duplicates = data.analysis.duplicates;
-        var message = stats.totalNodeModules + ' node_modules, ' + formatBytes(stats.totalSize) +
-          ', ' + stats.totalPackages + ' packages';
+        var message =
+          stats.totalNodeModules +
+          ' node_modules, ' +
+          formatBytes(stats.totalSize) +
+          ', ' +
+          stats.totalPackages +
+          ' packages';
         if (duplicates) {
-          message += '; ' + duplicates.totalDuplicates + ' duplicated packages (' +
-            formatBytes(duplicates.potentialSavings) + ' potential savings)';
+          message +=
+            '; ' +
+            duplicates.totalDuplicates +
+            ' duplicated packages (' +
+            formatBytes(duplicates.potentialSavings) +
+            ' potential savings)';
         }
         showSuccess(message);
       })
-      .catch(function (error) { showError('Analysis failed: ' + error.message); })
-      .then(function () { setLoading(''); });
+      .catch(function (error) {
+        showError('Analysis failed: ' + error.message);
+      })
+      .then(function () {
+        setLoading('');
+      });
   }
 
   function clean() {
     var targets = selectedPaths();
     if (targets.length === 0) return;
     var dryRun = $('dryRun').checked;
-    if (!dryRun && !window.confirm('Delete ' + targets.length + ' node_modules director' + (targets.length === 1 ? 'y' : 'ies') + '?')) {
+    if (
+      !dryRun &&
+      !window.confirm(
+        'Delete ' +
+          targets.length +
+          ' node_modules director' +
+          (targets.length === 1 ? 'y' : 'ies') +
+          '?'
+      )
+    ) {
       return;
     }
     setLoading(dryRun ? 'Checking...' : 'Deleting...');
@@ -162,15 +200,35 @@
       .then(function (data) {
         var r = data.result;
         if (dryRun) {
-          showSuccess('Dry run: ' + r.wouldClean.length + ' director' + (r.wouldClean.length === 1 ? 'y' : 'ies') + ' would be deleted.');
+          showSuccess(
+            'Dry run: ' +
+              r.wouldClean.length +
+              ' director' +
+              (r.wouldClean.length === 1 ? 'y' : 'ies') +
+              ' would be deleted.'
+          );
           return;
         }
-        results = results.filter(function (item) { return r.cleaned.indexOf(item.path) === -1; });
+        results = results.filter(function (item) {
+          return r.cleaned.indexOf(item.path) === -1;
+        });
         render();
-        showSuccess('Deleted ' + r.deletedCount + ' director' + (r.deletedCount === 1 ? 'y' : 'ies') + ', freed ' + formatBytes(r.totalSizeFreed) + '.');
+        showSuccess(
+          'Deleted ' +
+            r.deletedCount +
+            ' director' +
+            (r.deletedCount === 1 ? 'y' : 'ies') +
+            ', freed ' +
+            formatBytes(r.totalSizeFreed) +
+            '.'
+        );
       })
-      .catch(function (error) { showError('Clean failed: ' + error.message); })
-      .then(function () { setLoading(''); });
+      .catch(function (error) {
+        showError('Clean failed: ' + error.message);
+      })
+      .then(function () {
+        setLoading('');
+      });
   }
 
   function setAll(checked) {
@@ -184,20 +242,33 @@
   function connect() {
     var status = $('connectionStatus');
     var events = new EventSource('/api/events');
-    events.addEventListener('connected', function () { status.lastChild.textContent = ' Connected'; });
-    events.addEventListener('error', function () { status.lastChild.textContent = ' Reconnecting...'; });
+    events.addEventListener('connected', function () {
+      status.lastChild.textContent = ' Connected';
+    });
+    events.addEventListener('error', function () {
+      status.lastChild.textContent = ' Reconnecting...';
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     $('scanBtn').addEventListener('click', scan);
     $('analyzeBtn').addEventListener('click', analyze);
     $('cleanBtn').addEventListener('click', clean);
-    $('selectAll').addEventListener('change', function (e) { setAll(e.target.checked); });
-    $('selectAllTable').addEventListener('change', function (e) { setAll(e.target.checked); });
-    $('scanPath').addEventListener('keydown', function (e) { if (e.key === 'Enter') scan(); });
-    request('/api/health').then(function (data) {
-      $('appVersion').textContent = 'NodeModulesCleaner v' + data.version + ' - Zero Dependencies';
-    }).catch(function () {});
+    $('selectAll').addEventListener('change', function (e) {
+      setAll(e.target.checked);
+    });
+    $('selectAllTable').addEventListener('change', function (e) {
+      setAll(e.target.checked);
+    });
+    $('scanPath').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') scan();
+    });
+    request('/api/health')
+      .then(function (data) {
+        $('appVersion').textContent =
+          'NodeModulesCleaner v' + data.version + ' - Zero Dependencies';
+      })
+      .catch(function () {});
     connect();
   });
 })();

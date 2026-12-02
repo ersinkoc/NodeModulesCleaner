@@ -7,7 +7,7 @@ import {
   isHomeDirectory,
   isInsideNodeModules,
   isWithin,
-  protectedNodeModules
+  protectedNodeModules,
 } from '../../src/core/safety';
 
 // Pure path checks only: nothing in this file touches the file system.

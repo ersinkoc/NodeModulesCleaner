@@ -12,7 +12,7 @@ class TestRunner {
       passed: 0,
       failed: 0,
       skipped: 0,
-      errors: []
+      errors: [],
     };
   }
 
@@ -26,7 +26,7 @@ class TestRunner {
     this.tests.push({
       suite: this.currentSuite,
       name,
-      fn
+      fn,
     });
   }
 
@@ -64,7 +64,7 @@ class TestRunner {
         } catch (e) {
           // Expected
         }
-      }
+      },
     };
   }
 
@@ -73,7 +73,7 @@ class TestRunner {
 
     for (const test of this.tests) {
       const fullName = test.suite ? `${test.suite} > ${test.name}` : test.name;
-      
+
       try {
         await test.fn();
         this.results.passed++;
@@ -88,7 +88,7 @@ class TestRunner {
 
     console.log('\n' + '='.repeat(50));
     console.log(`Tests: ${this.results.passed} passed, ${this.results.failed} failed`);
-    
+
     if (this.results.failed > 0) {
       process.exit(1);
     }
@@ -106,7 +106,7 @@ async function loadTests() {
 
   try {
     const files = await fs.readdir(testDir);
-    const testFiles = files.filter(f => f.endsWith('.test.js'));
+    const testFiles = files.filter((f) => f.endsWith('.test.js'));
 
     for (const file of testFiles) {
       console.log(`Loading ${file}...`);
@@ -124,7 +124,7 @@ async function loadTests() {
 console.log('Compiling tests...');
 const tsc = spawn('npx', ['tsc', '--project', 'tsconfig.test.json'], {
   stdio: 'inherit',
-  shell: true
+  shell: true,
 });
 
 tsc.on('close', (code) => {

@@ -9,26 +9,28 @@ describe('glob', () => {
 
   beforeEach(async () => {
     testDir = path.join(TEST_FIXTURES_DIR, 'glob-test');
-    
+
     // Ensure clean state
     try {
       await fs.rm(testDir, { recursive: true, force: true });
-    } catch { /* unreadable: skip */ }
-    
+    } catch {
+      /* unreadable: skip */
+    }
+
     await fs.mkdir(testDir, { recursive: true });
-    
+
     // Create test file structure
     try {
       await fs.writeFile(path.join(testDir, 'file1.js'), 'js1');
       await fs.writeFile(path.join(testDir, 'file2.js'), 'js2');
       await fs.writeFile(path.join(testDir, 'file.ts'), 'ts');
       await fs.writeFile(path.join(testDir, 'readme.md'), 'md');
-    
+
       const srcDir = path.join(testDir, 'src');
       await fs.mkdir(srcDir);
       await fs.writeFile(path.join(srcDir, 'index.js'), 'index');
       await fs.writeFile(path.join(srcDir, 'utils.js'), 'utils');
-      
+
       const testSubDir = path.join(testDir, 'test');
       await fs.mkdir(testSubDir);
       await fs.writeFile(path.join(testSubDir, 'test.spec.js'), 'spec');
@@ -51,7 +53,7 @@ describe('glob', () => {
   describe('match', () => {
     it('should match files with wildcard pattern', async () => {
       const matches = await glob.match('*.js', testDir);
-      
+
       expect(matches).toContain('file1.js');
       expect(matches).toContain('file2.js');
       expect(matches).not.toContain('file.ts');
@@ -60,21 +62,21 @@ describe('glob', () => {
 
     it('should match files with double wildcard pattern', async () => {
       const matches = await glob.match('**/*.js', testDir);
-      
+
       expect(matches.length).toBeGreaterThan(2);
-      expect(matches.some(m => m.includes('src'))).toBe(true);
-      expect(matches.some(m => m.includes('test'))).toBe(true);
+      expect(matches.some((m) => m.includes('src'))).toBe(true);
+      expect(matches.some((m) => m.includes('test'))).toBe(true);
     });
 
     it('should match specific file', async () => {
       const matches = await glob.match('file1.js', testDir);
-      
+
       expect(matches).toEqual(['file1.js']);
     });
 
     it('should match multiple extensions', async () => {
       const matches = await glob.match('*.{js,ts}', testDir);
-      
+
       expect(matches).toContain('file1.js');
       expect(matches).toContain('file2.js');
       expect(matches).toContain('file.ts');
@@ -82,21 +84,21 @@ describe('glob', () => {
 
     it('should match directories', async () => {
       const matches = await glob.match('*/', testDir);
-      
+
       expect(matches).toContain('src/');
       expect(matches).toContain('test/');
     });
 
     it('should handle negation patterns', async () => {
       const matches = await glob.match(['*.js', '!file1.js'], testDir);
-      
+
       expect(matches).toContain('file2.js');
       expect(matches).not.toContain('file1.js');
     });
 
     it('should return empty array for no matches', async () => {
       const matches = await glob.match('*.xyz', testDir);
-      
+
       expect(matches).toEqual([]);
     });
   });
@@ -127,25 +129,25 @@ describe('glob', () => {
   describe('expand', () => {
     it('should expand brace patterns', () => {
       const expanded = glob.expand('file.{js,ts,jsx,tsx}');
-      
+
       expect(expanded).toEqual(['file.js', 'file.ts', 'file.jsx', 'file.tsx']);
     });
 
     it('should expand numeric ranges', () => {
       const expanded = glob.expand('file{1..3}.txt');
-      
+
       expect(expanded).toEqual(['file1.txt', 'file2.txt', 'file3.txt']);
     });
 
     it('should expand character ranges', () => {
       const expanded = glob.expand('file{a..c}.txt');
-      
+
       expect(expanded).toEqual(['filea.txt', 'fileb.txt', 'filec.txt']);
     });
 
     it('should handle nested braces', () => {
       const expanded = glob.expand('{src,test}/*.{js,ts}');
-      
+
       expect(expanded).toContain('src/*.js');
       expect(expanded).toContain('src/*.ts');
       expect(expanded).toContain('test/*.js');
@@ -156,19 +158,19 @@ describe('glob', () => {
   describe('escape', () => {
     it('should escape special characters', () => {
       const escaped = glob.escape('file[1].js');
-      
+
       expect(escaped).toBe('file\\[1\\].js');
     });
 
     it('should escape glob patterns', () => {
       const escaped = glob.escape('*.js');
-      
+
       expect(escaped).toBe('\\*.js');
     });
 
     it('should handle multiple special characters', () => {
       const escaped = glob.escape('file?.{js,ts}');
-      
+
       expect(escaped).toBe('file\\?.\\{js,ts\\}');
     });
   });
@@ -176,10 +178,10 @@ describe('glob', () => {
   describe('options', () => {
     it('should respect dot option', async () => {
       await fs.writeFile(path.join(testDir, '.hidden'), 'hidden');
-      
+
       const withoutDot = await glob.match('*', testDir);
       const withDot = await glob.match('*', testDir, { dot: true });
-      
+
       expect(withoutDot).not.toContain('.hidden');
       expect(withDot).toContain('.hidden');
     });
@@ -191,13 +193,13 @@ describe('glob', () => {
 
     it('should respect follow option for symlinks', async () => {
       const linkPath = path.join(testDir, 'link');
-      
+
       try {
         await fs.symlink(testDir, linkPath, 'dir');
-        
+
         const withoutFollow = await glob.match('**/*.js', testDir);
         const withFollow = await glob.match('**/*.js', testDir, { follow: true });
-        
+
         // Results may vary based on implementation
         expect(withoutFollow).toBeDefined();
         expect(withFollow).toBeDefined();
@@ -216,11 +218,11 @@ describe('glob', () => {
         promises.push(fs.writeFile(path.join(testDir, `file${i}.js`), 'content'));
       }
       await Promise.all(promises);
-      
+
       const start = Date.now();
       const matches = await glob.match('*.js', testDir);
       const duration = Date.now() - start;
-      
+
       // file0.js..file99.js; file1.js and file2.js from beforeEach are overwritten.
       expect(matches.length).toBe(100);
       expect(duration).toBeLessThan(1000); // Should be fast
@@ -228,13 +230,13 @@ describe('glob', () => {
 
     it('should cache compiled patterns', () => {
       const pattern = '**/*.{js,ts,jsx,tsx}';
-      
+
       // First call compiles pattern
       const result1 = glob.isMatch('file.js', pattern);
-      
+
       // Second call should use cached pattern
       const result2 = glob.isMatch('file.ts', pattern);
-      
+
       expect(result1).toBe(true);
       expect(result2).toBe(true);
     });
@@ -243,23 +245,23 @@ describe('glob', () => {
   describe('edge cases', () => {
     it('should handle empty pattern', async () => {
       const matches = await glob.match('', testDir);
-      
+
       expect(matches).toEqual([]);
     });
 
     it('should handle non-existent directory', async () => {
       const matches = await glob.match('*.js', '/non/existent/path');
-      
+
       expect(matches).toEqual([]);
     });
 
     it('should handle special characters in filenames', async () => {
       const specialFile = 'file (with) [special] {chars}.txt';
       await fs.writeFile(path.join(testDir, specialFile), 'content');
-      
+
       const escaped = glob.escape(specialFile);
       const matches = await glob.match(escaped, testDir);
-      
+
       expect(matches).toContain(specialFile);
     });
 
@@ -270,25 +272,25 @@ describe('glob', () => {
         await fs.mkdir(currentPath);
       }
       await fs.writeFile(path.join(currentPath, 'deep.js'), 'content');
-      
+
       const matches = await glob.match('**/deep.js', testDir);
-      
+
       expect(matches.length).toBe(1);
     });
 
     it('should handle circular symlinks', async () => {
       const dir1 = path.join(testDir, 'dir1');
       const dir2 = path.join(testDir, 'dir2');
-      
+
       await fs.mkdir(dir1);
       await fs.mkdir(dir2);
-      
+
       try {
         await fs.symlink(dir2, path.join(dir1, 'link'), 'dir');
         await fs.symlink(dir1, path.join(dir2, 'link'), 'dir');
-        
+
         const matches = await glob.match('**/*.js', testDir);
-        
+
         // Should not hang or crash
         expect(matches).toBeDefined();
       } catch (error) {

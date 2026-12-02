@@ -9,14 +9,14 @@ export class SSEManager {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive'
+      Connection: 'keep-alive',
     });
 
     res.write(':ok\n\n');
 
     this.clients.set(clientId, {
       id: clientId,
-      response: res
+      response: res,
     });
 
     res.on('close', () => {
@@ -43,7 +43,7 @@ export class SSEManager {
 
   private sendToClient(client: SSEClient, event: string, data: unknown): void {
     const message = this.formatMessage(event, data);
-    
+
     try {
       client.response.write(message);
     } catch (error) {
@@ -55,13 +55,13 @@ export class SSEManager {
   private formatMessage(event: string, data: unknown): string {
     const id = ++this.messageId;
     const jsonData = JSON.stringify(data);
-    
+
     let message = `id: ${id}\n`;
     if (event) {
       message += `event: ${event}\n`;
     }
     message += `data: ${jsonData}\n\n`;
-    
+
     return message;
   }
 

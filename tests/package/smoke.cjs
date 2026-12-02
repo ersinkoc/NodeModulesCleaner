@@ -20,11 +20,18 @@ function fixture() {
   return { root, nm };
 }
 
-const cli = (args) => spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const cli = (args) =>
+  spawnSync(process.execPath, [bin, ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 
 (async () => {
   // The web UI script ships with the package.
-  assert.ok(fs.existsSync(path.join(pkgDir, 'web-ui', 'public', 'app.js')), 'web-ui/public/app.js missing');
+  assert.ok(
+    fs.existsSync(path.join(pkgDir, 'web-ui', 'public', 'app.js')),
+    'web-ui/public/app.js missing'
+  );
 
   // bin --help / --version
   const help = cli(['--help']);

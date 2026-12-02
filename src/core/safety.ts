@@ -30,7 +30,7 @@ export function isWithin(parent: string, child: string): boolean {
 export function isInsideNodeModules(p: string): boolean {
   const parts = path.resolve(p).split(path.sep);
   parts.pop();
-  return parts.some(part => part === 'node_modules');
+  return parts.some((part) => part === 'node_modules');
 }
 
 /**
@@ -42,7 +42,7 @@ export function protectedNodeModules(): string[] {
   const nodeDir = path.dirname(process.execPath);
   const candidates = [
     path.resolve(nodeDir, '..', 'lib', 'node_modules'), // POSIX global prefix
-    path.resolve(nodeDir, 'node_modules'),               // Windows global prefix
+    path.resolve(nodeDir, 'node_modules'), // Windows global prefix
   ];
 
   // <...>/node_modules/@oxog/nmc/dist/core -> <...>/node_modules
@@ -85,7 +85,11 @@ function samePath(a: string, b: string): boolean {
  * from the .gitignore's directory; a matching parent directory ignores everything
  * below it.
  */
-export function applyGitignore(content: string, relativePath: string, previous: boolean | undefined): boolean | undefined {
+export function applyGitignore(
+  content: string,
+  relativePath: string,
+  previous: boolean | undefined
+): boolean | undefined {
   const parts = relativePath.split('/').filter(Boolean);
   let state = previous;
   for (const rawLine of content.split(/\r?\n/)) {

@@ -24,7 +24,7 @@ global.console = {
   error: vi.fn(),
   warn: vi.fn(),
   info: vi.fn(),
-  debug: vi.fn()
+  debug: vi.fn(),
 };
 
 export const TEST_FIXTURES_DIR = os.tmpdir();
@@ -54,41 +54,38 @@ afterAll(async () => {
 export async function createTestProject(name: string, packages: string[] = []): Promise<string> {
   const projectPath = path.join(TEST_FIXTURES_DIR, name);
   await fs.mkdir(projectPath, { recursive: true });
-  
+
   // Create package.json
   const packageJson = {
     name: `test-${name}`,
     version: '1.0.0',
-    dependencies: packages.reduce((deps, pkg) => {
-      deps[pkg] = '^1.0.0';
-      return deps;
-    }, {} as Record<string, string>)
+    dependencies: packages.reduce(
+      (deps, pkg) => {
+        deps[pkg] = '^1.0.0';
+        return deps;
+      },
+      {} as Record<string, string>
+    ),
   };
-  
-  await fs.writeFile(
-    path.join(projectPath, 'package.json'),
-    JSON.stringify(packageJson, null, 2)
-  );
-  
+
+  await fs.writeFile(path.join(projectPath, 'package.json'), JSON.stringify(packageJson, null, 2));
+
   // Create node_modules
   const nodeModulesPath = path.join(projectPath, 'node_modules');
   await fs.mkdir(nodeModulesPath, { recursive: true });
-  
+
   // Create mock packages
   for (const pkg of packages) {
     const pkgPath = path.join(nodeModulesPath, pkg);
     await fs.mkdir(pkgPath, { recursive: true });
-    
+
     try {
       await fs.writeFile(
         path.join(pkgPath, 'package.json'),
         JSON.stringify({ name: pkg, version: '1.0.0' }, null, 2)
       );
-      
-      await fs.writeFile(
-        path.join(pkgPath, 'index.js'),
-        `module.exports = { name: '${pkg}' };`
-      );
+
+      await fs.writeFile(path.join(pkgPath, 'index.js'), `module.exports = { name: '${pkg}' };`);
     } catch (error: any) {
       // Ignore write errors in test environment
       if (error.code !== 'EPERM') {
@@ -96,20 +93,20 @@ export async function createTestProject(name: string, packages: string[] = []): 
       }
     }
   }
-  
+
   return projectPath;
 }
 
 // Helper to get size of directory (mock)
 export async function getDirectorySize(dirPath: string): Promise<number> {
   let totalSize = 0;
-  
+
   async function calculateSize(currentPath: string): Promise<void> {
     const entries = await fs.readdir(currentPath, { withFileTypes: true });
-    
+
     for (const entry of entries) {
       const fullPath = path.join(currentPath, entry.name);
-      
+
       if (entry.isDirectory()) {
         await calculateSize(fullPath);
       } else if (entry.isFile()) {
@@ -118,7 +115,7 @@ export async function getDirectorySize(dirPath: string): Promise<number> {
       }
     }
   }
-  
+
   await calculateSize(dirPath);
   return totalSize;
 }

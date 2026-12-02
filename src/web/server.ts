@@ -3,7 +3,12 @@ import * as path from 'path';
 import { Router } from './router';
 import { SSEManager } from './sse';
 import * as fs from 'fs';
-import { type NodeModulesInfo, type RouteHandler, type RouteRequest, type RouteResponse } from '../types/index';
+import {
+  type NodeModulesInfo,
+  type RouteHandler,
+  type RouteRequest,
+  type RouteResponse,
+} from '../types/index';
 
 /** Fields read from a POST /api/analyze body. */
 interface AnalyzeBody {
@@ -22,7 +27,11 @@ interface CleanBody {
 
 function packageVersion(): string {
   try {
-    return (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version;
+    return (
+      JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as {
+        version: string;
+      }
+    ).version;
   } catch {
     return 'unknown';
   }
@@ -70,7 +79,7 @@ export class WebServer {
       const clientId = Math.random().toString(36).substring(7);
       this.sseManager.addClient(clientId, res);
     });
-    
+
     return this.sseManager;
   }
 
@@ -129,7 +138,12 @@ export class WebServer {
     } catch {
       return { status: 400, message: 'Invalid Host header' };
     }
-    const allowedHosts = new Set(['localhost', '127.0.0.1', '::1', this.host.replace(/^\[|\]$/g, '').toLowerCase()]);
+    const allowedHosts = new Set([
+      'localhost',
+      '127.0.0.1',
+      '::1',
+      this.host.replace(/^\[|\]$/g, '').toLowerCase(),
+    ]);
     if (!allowedHosts.has(hostname)) {
       return { status: 403, message: 'Host not allowed' };
     }
@@ -183,18 +197,18 @@ export class WebServer {
   private async handleScan(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const targetPath = req.query.path || process.cwd();
-    
+
     try {
       this.sseManager.broadcast('scan:start', { path: targetPath });
-      
+
       const results = await scanner.scan(targetPath, {
         maxDepth: parseInt(req.query.depth as string) || 10,
-        includeHidden: req.query.hidden === 'true'
+        includeHidden: req.query.hidden === 'true',
       });
       this.remember(results);
-      
+
       this.sseManager.broadcast('scan:complete', { count: results.length });
-      
+
       res.json({ success: true, results });
     } catch (caught) {
       const error = caught as Error;
@@ -206,29 +220,29 @@ export class WebServer {
   private async handleAnalyze(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const { analyzer } = await import('../core/analyzer');
-    
+
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as AnalyzeBody;
     const targetPath = typeof body.path === 'string' && body.path ? body.path : process.cwd();
-    
+
     try {
       this.sseManager.broadcast('analyze:start', { path: targetPath });
-      
+
       const scanResults = await scanner.scan(targetPath);
       this.remember(scanResults);
 
       this.sseManager.broadcast('analyze:scanning', { count: scanResults.length });
-      
+
       const analysis = await analyzer.analyze(scanResults, {
         sizeThreshold: body.sizeThreshold,
         ageThreshold: body.ageThreshold,
-        findDuplicates: body.findDuplicates !== false
+        findDuplicates: body.findDuplicates !== false,
       });
-      
-      this.sseManager.broadcast('analyze:complete', { 
+
+      this.sseManager.broadcast('analyze:complete', {
         totalSize: analysis.statistics.totalSize,
-        duplicates: analysis.duplicates?.totalDuplicates || 0
+        duplicates: analysis.duplicates?.totalDuplicates || 0,
       });
-      
+
       res.json({ success: true, analysis });
     } catch (caught) {
       const error = caught as Error;
@@ -241,7 +255,10 @@ export class WebServer {
     const { cleaner } = await import('../core/cleaner');
 
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as CleanBody;
-    if (!Array.isArray(body.targets) || !body.targets.every((t: unknown) => typeof t === 'string')) {
+    if (
+      !Array.isArray(body.targets) ||
+      !body.targets.every((t: unknown) => typeof t === 'string')
+    ) {
       res.status(400).json({ success: false, error: 'targets must be an array of paths' });
       return;
     }
@@ -252,16 +269,18 @@ export class WebServer {
       res.status(400).json({
         success: false,
         error: 'Only node_modules directories returned by a scan can be cleaned',
-        unknown
+        unknown,
       });
       return;
     }
 
-    const targets: NodeModulesInfo[] = requested.map((t: string) => this.knownTargets.get(path.resolve(t))!);
+    const targets: NodeModulesInfo[] = requested.map((t: string) =>
+      this.knownTargets.get(path.resolve(t))!
+    );
     // `force` is deliberately not accepted from HTTP requests.
     const options = {
       dryRun: body.dryRun === true,
-      backup: body.backup === true
+      backup: body.backup === true,
     };
 
     try {
@@ -285,7 +304,7 @@ export class WebServer {
   private async handleProjects(req: RouteRequest, res: RouteResponse): Promise<void> {
     const { scanner } = await import('../core/scanner');
     const targetPath = req.query.path || process.cwd();
-    
+
     try {
       const projects = await scanner.findAllProjects(targetPath);
       res.json({ success: true, projects });
@@ -299,7 +318,7 @@ export class WebServer {
   private async handleSSE(_req: RouteRequest, res: RouteResponse): Promise<void> {
     const clientId = Math.random().toString(36).substring(7);
     this.sseManager.addClient(clientId, res);
-    
+
     this.sseManager.send(clientId, 'connected', { clientId });
   }
 }

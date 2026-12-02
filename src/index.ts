@@ -11,7 +11,7 @@ export {
   isHomeDirectory,
   isInsideNodeModules,
   isWithin,
-  protectedNodeModules
+  protectedNodeModules,
 } from './core/safety';
 export type {
   NodeModulesInfo,
@@ -21,5 +21,5 @@ export type {
   CleanOptions,
   DuplicatePackage,
   DuplicateReport,
-  Statistics
+  Statistics,
 } from './types/index';

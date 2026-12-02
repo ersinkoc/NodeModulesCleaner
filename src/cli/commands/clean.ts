@@ -19,79 +19,80 @@ export const cleanCommand: CommandHandler = {
       alias: 'a',
       type: 'boolean',
       description: 'Clean all found node_modules',
-      default: false
+      default: false,
     },
     {
       name: 'dry-run',
       alias: 'n',
       type: 'boolean',
       description: 'Show what would be deleted without deleting',
-      default: false
+      default: false,
     },
     {
       name: 'backup',
       alias: 'b',
       type: 'boolean',
       description: 'Create backup before deletion',
-      default: false
+      default: false,
     },
     {
       name: 'force',
       alias: 'f',
       type: 'boolean',
       description: 'Delete without the confirmation prompt (required when not run in a terminal)',
-      default: false
+      default: false,
     },
     {
       name: 'age',
       type: 'number',
-      description: 'Only node_modules not modified for more than N days'
+      description: 'Only node_modules not modified for more than N days',
     },
     {
       name: 'older-than',
       type: 'number',
-      description: 'Same as --age'
+      description: 'Same as --age',
     },
     {
       name: 'size',
       type: 'number',
-      description: 'Only node_modules of at least N MB'
+      description: 'Only node_modules of at least N MB',
     },
     {
       name: 'larger-than',
       type: 'number',
-      description: 'Same as --size'
+      description: 'Same as --size',
     },
     {
       name: 'duplicates',
       type: 'boolean',
-      description: 'Only node_modules of projects that share packages with a more recently modified project (the newest one is kept)',
-      default: false
+      description:
+        'Only node_modules of projects that share packages with a more recently modified project (the newest one is kept)',
+      default: false,
     },
     {
       name: 'exclude',
       alias: 'e',
       type: 'string',
-      description: 'Comma-separated glob patterns of paths to skip (e.g. "**/keep-me/**")'
+      description: 'Comma-separated glob patterns of paths to skip (e.g. "**/keep-me/**")',
     },
     {
       name: 'depth',
       alias: 'd',
       type: 'number',
       description: 'Maximum directory depth to scan',
-      default: 10
+      default: 10,
     },
     {
       name: 'interactive',
       alias: 'i',
       type: 'boolean',
       description: 'Interactive selection mode',
-      default: false
-    }
+      default: false,
+    },
   ],
   execute: async (args: ParsedArgs) => {
     process.exitCode = await runClean(args);
-  }
+  },
 };
 
 /** Exit codes: 0 success (or nothing to do), 1 failure/refusal, 2 invalid usage. */
@@ -102,17 +103,27 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
   const age = (opts.age ?? opts['older-than']) as number | undefined;
   const size = (opts.size ?? opts['larger-than']) as number | undefined;
 
-  for (const [name, value] of [['age', age], ['size', size]] as const) {
-    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+  for (const [name, value] of [
+    ['age', age],
+    ['size', size],
+  ] as const) {
+    if (
+      value !== undefined &&
+      (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+    ) {
       console.error(colors.error(`--${name} must be a non-negative number`));
       return 2;
     }
   }
 
-  const roots = (args.args.length > 0 ? args.args : [process.cwd()]).map(p => path.resolve(p));
+  const roots = (args.args.length > 0 ? args.args : [process.cwd()]).map((p) => path.resolve(p));
   for (const root of roots) {
     if (isFilesystemRoot(root)) {
-      console.error(colors.error(`Refusing to clean a file-system root (${root}). Pass a project or projects folder instead.`));
+      console.error(
+        colors.error(
+          `Refusing to clean a file-system root (${root}). Pass a project or projects folder instead.`
+        )
+      );
       return 1;
     }
   }
@@ -120,7 +131,11 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
   console.log(colors.cyan(`Cleaning node_modules in: ${roots.join(', ')}\n`));
   for (const root of roots) {
     if (isHomeDirectory(root)) {
-      console.log(colors.warning(`${root} is your home directory: hidden folders are skipped, review the list below carefully.\n`));
+      console.log(
+        colors.warning(
+          `${root} is your home directory: hidden folders are skipped, review the list below carefully.\n`
+        )
+      );
     }
   }
 
@@ -138,7 +153,7 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
       parallel: true,
       maxDepth: opts.depth as number | undefined,
       onUnreadable: (dirPath) => unreadable.push(dirPath),
-      ...(excludePaths.length > 0 ? { excludePaths } : {})
+      ...(excludePaths.length > 0 ? { excludePaths } : {}),
     });
     for (const info of found) byPath.set(path.resolve(info.path), info);
   }
@@ -169,18 +184,22 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
     targets = candidates;
     if (age !== undefined) {
       const cutoff = Date.now() - age * 24 * 60 * 60 * 1000;
-      targets = targets.filter(t => t.lastModified.getTime() < cutoff);
+      targets = targets.filter((t) => t.lastModified.getTime() < cutoff);
       console.log(colors.info(`${targets.length} node_modules older than ${age} days`));
     }
     if (size !== undefined) {
       const threshold = size * 1024 * 1024;
-      targets = targets.filter(t => t.size >= threshold);
+      targets = targets.filter((t) => t.size >= threshold);
       console.log(colors.info(`${targets.length} node_modules of at least ${size} MB`));
     }
     if (opts.duplicates) {
-      const duplicates = new Set((await cleaner.selectDuplicateTargets(candidates)).map(t => t.path));
-      targets = targets.filter(t => duplicates.has(t.path));
-      console.log(colors.info(`${targets.length} node_modules sharing packages with a newer project`));
+      const duplicates = new Set(
+        (await cleaner.selectDuplicateTargets(candidates)).map((t) => t.path)
+      );
+      targets = targets.filter((t) => duplicates.has(t.path));
+      console.log(
+        colors.info(`${targets.length} node_modules sharing packages with a newer project`)
+      );
     }
     if (opts.interactive && targets.length > 0) {
       if (!io.isInteractive()) return refuseNonInteractive('--interactive');
@@ -195,14 +214,22 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
     const suggestions = analyzer.suggestCleanupTargets(candidates);
 
     if (suggestions.length === 0) {
-      console.log(colors.yellow('\nNo cleanup suggestions. Use --all, --age, --size or --interactive to select manually.'));
+      console.log(
+        colors.yellow(
+          '\nNo cleanup suggestions. Use --all, --age, --size or --interactive to select manually.'
+        )
+      );
       return 0;
     }
 
     console.log('\n' + colors.bold('Suggested for cleanup:'));
     for (const suggestion of suggestions) {
       console.log(`  • ${suggestion.projectPath}`);
-      console.log(colors.gray(`    Size: ${suggestion.sizeFormatted}, Last modified: ${formatDate(suggestion.lastModified)}`));
+      console.log(
+        colors.gray(
+          `    Size: ${suggestion.sizeFormatted}, Last modified: ${formatDate(suggestion.lastModified)}`
+        )
+      );
     }
 
     targets = suggestions;
@@ -232,7 +259,7 @@ export async function runClean(args: ParsedArgs, io: CleanIO = defaultIO): Promi
   console.log('');
   const result = await cleaner.clean(targets, {
     dryRun,
-    backup: Boolean(opts.backup) && !dryRun
+    backup: Boolean(opts.backup) && !dryRun,
   });
 
   displayCleanResults(result, dryRun);
@@ -246,20 +273,25 @@ export interface CleanIO {
 
 const defaultIO: CleanIO = {
   isInteractive: () => Boolean(process.stdin.isTTY && process.stdout.isTTY),
-  confirm: (question: string) => prompt.confirm(question, false)
+  confirm: (question: string) => prompt.confirm(question, false),
 };
 
 function refuseNonInteractive(what: string): number {
-  console.error(colors.error(
-    `Refusing ${what}: stdin/stdout is not a terminal, so nothing can be confirmed. ` +
-    'Re-run with --dry-run to preview or --force to delete without confirmation.'
-  ));
+  console.error(
+    colors.error(
+      `Refusing ${what}: stdin/stdout is not a terminal, so nothing can be confirmed. ` +
+        'Re-run with --dry-run to preview or --force to delete without confirmation.'
+    )
+  );
   return 1;
 }
 
 function parseList(value: unknown): string[] {
   if (typeof value !== 'string') return [];
-  return value.split(',').map(v => v.trim()).filter(Boolean);
+  return value
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
 }
 
 async function interactiveSelection(results: NodeModulesInfo[]): Promise<NodeModulesInfo[]> {
@@ -270,15 +302,19 @@ async function interactiveSelection(results: NodeModulesInfo[]): Promise<NodeMod
   // must stay distinguishable (for the user, and when mapping the answer back).
   const byChoice = new Map<string, NodeModulesInfo>();
   for (const r of results) {
-    const age = Math.floor(
-      (Date.now() - r.lastModified.getTime()) / (1000 * 60 * 60 * 24)
+    const age = Math.floor((Date.now() - r.lastModified.getTime()) / (1000 * 60 * 60 * 24));
+    byChoice.set(
+      `${r.projectName || path.basename(r.projectPath)} (${r.sizeFormatted}, ${age} days old) ${r.projectPath}`,
+      r
     );
-    byChoice.set(`${r.projectName || path.basename(r.projectPath)} (${r.sizeFormatted}, ${age} days old) ${r.projectPath}`, r);
   }
 
-  const selected = await prompt.multiSelect('Select directories to clean:', Array.from(byChoice.keys()));
+  const selected = await prompt.multiSelect(
+    'Select directories to clean:',
+    Array.from(byChoice.keys())
+  );
 
-  return selected.map(choice => byChoice.get(choice)!);
+  return selected.map((choice) => byChoice.get(choice)!);
 }
 
 function displayCleanResults(result: CleanResult, dryRun: boolean): void {
@@ -310,6 +346,6 @@ function formatDate(date: Date): string {
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   });
 }

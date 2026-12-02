@@ -26,7 +26,7 @@ export class Router {
       method: method.toUpperCase(),
       pattern: new RegExp(`^${pattern}$`),
       handler,
-      params
+      params,
     });
   }
 
@@ -46,7 +46,7 @@ export class Router {
       const match = pathname.match(route.pattern);
       if (match) {
         const params: Record<string, string> = {};
-        
+
         if (route.params) {
           route.params.forEach((param, index) => {
             params[param] = match[index + 1]!;
@@ -56,7 +56,7 @@ export class Router {
         const request = Object.assign(req, {
           params,
           query: Object.fromEntries(url.searchParams),
-          body: await this.parseBody(req)
+          body: await this.parseBody(req),
         });
 
         const response = this.enhanceResponse(res);
@@ -84,7 +84,11 @@ export class Router {
     res.end(JSON.stringify({ error: 'Not found' }));
   }
 
-  private async serveStatic(filePath: string, directory: string, res: ServerResponse): Promise<void> {
+  private async serveStatic(
+    filePath: string,
+    directory: string,
+    res: ServerResponse
+  ): Promise<void> {
     const fs = await import('fs/promises');
     const path = await import('path');
 
@@ -96,7 +100,10 @@ export class Router {
     const resolvedPath = path.resolve(fullPath);
     const resolvedDirectory = path.resolve(directory);
 
-    if (resolvedPath !== resolvedDirectory && !resolvedPath.startsWith(resolvedDirectory + path.sep)) {
+    if (
+      resolvedPath !== resolvedDirectory &&
+      !resolvedPath.startsWith(resolvedDirectory + path.sep)
+    ) {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('Forbidden');
       return;
@@ -120,12 +127,12 @@ export class Router {
   private async serveFile(filePath: string, res: ServerResponse): Promise<void> {
     const fs = await import('fs/promises');
     const path = await import('path');
-    
+
     try {
       const content = await fs.readFile(filePath);
       const ext = path.extname(filePath);
       const contentType = this.getContentType(ext);
-      
+
       res.writeHead(200, { 'Content-Type': contentType });
       res.end(content);
     } catch (error) {
@@ -144,9 +151,9 @@ export class Router {
       '.jpg': 'image/jpeg',
       '.gif': 'image/gif',
       '.svg': 'image/svg+xml',
-      '.ico': 'image/x-icon'
+      '.ico': 'image/x-icon',
     };
-    
+
     return types[ext] || 'application/octet-stream';
   }
 
@@ -198,38 +205,38 @@ export class Router {
 
   private enhanceResponse(res: ServerResponse): RouteResponse {
     const enhanced = res as RouteResponse;
-    
+
     enhanced.status = (code: number) => {
       res.statusCode = code;
       return enhanced;
     };
-    
+
     enhanced.json = (data: unknown) => {
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(data));
       return enhanced;
     };
-    
+
     enhanced.send = (data: string) => {
       res.setHeader('Content-Type', 'text/html');
       res.end(data);
       return enhanced;
     };
-    
+
     enhanced.redirect = (url: string) => {
       res.writeHead(302, { Location: url });
       res.end();
       return enhanced;
     };
-    
+
     enhanced.setCookie = (name: string, value: string, options?: CookieOptions) => {
       // Set secure defaults to prevent XSS/CSRF attacks
       const opts = {
         path: '/',
-        httpOnly: true,        // Prevent JavaScript access
-        secure: true,          // Only send over HTTPS
-        sameSite: 'Strict',    // Prevent CSRF
-        ...options
+        httpOnly: true, // Prevent JavaScript access
+        secure: true, // Only send over HTTPS
+        sameSite: 'Strict', // Prevent CSRF
+        ...options,
       };
       let cookie = `${name}=${value}`;
 
@@ -243,7 +250,7 @@ export class Router {
       res.setHeader('Set-Cookie', cookie);
       return enhanced;
     };
-    
+
     return enhanced;
   }
 }

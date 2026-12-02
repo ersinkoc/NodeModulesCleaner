@@ -26,7 +26,7 @@ describe('prompt', () => {
       },
       close: () => {
         closed++;
-      }
+      },
     }));
   });
 
@@ -50,7 +50,7 @@ describe('prompt', () => {
       ['YES', true],
       ['n', false],
       ['no', false],
-      ['maybe', false]
+      ['maybe', false],
     ])('answer %p -> %p', async (answer, expected) => {
       answers.push(answer);
       await expect(prompt.confirm('Delete?')).resolves.toBe(expected);
@@ -89,7 +89,11 @@ describe('prompt', () => {
   describe('multiSelect', () => {
     it('accepts space-separated numbers and ranges', async () => {
       answers.push('1 3-4');
-      await expect(prompt.multiSelect('Pick', ['a', 'b', 'c', 'd', 'e'])).resolves.toEqual(['a', 'c', 'd']);
+      await expect(prompt.multiSelect('Pick', ['a', 'b', 'c', 'd', 'e'])).resolves.toEqual([
+        'a',
+        'c',
+        'd',
+      ]);
     });
 
     it('ignores out-of-range and duplicate entries', async () => {

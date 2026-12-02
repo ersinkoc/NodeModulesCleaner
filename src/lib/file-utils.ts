@@ -58,10 +58,13 @@ export class FileUtils {
     }
   }
 
-  async removeDirectory(dirPath: string, options?: { force?: boolean; recursive?: boolean }): Promise<void> {
+  async removeDirectory(
+    dirPath: string,
+    options?: { force?: boolean; recursive?: boolean }
+  ): Promise<void> {
     const opts = { force: true, recursive: true, ...options };
-    
-    if (!await this.exists(dirPath)) {
+
+    if (!(await this.exists(dirPath))) {
       if (!opts.force) {
         throw new Error(`Directory does not exist: ${dirPath}`);
       }
@@ -77,13 +80,13 @@ export class FileUtils {
 
   async copyDirectory(src: string, dest: string): Promise<void> {
     await this.ensureDirectory(dest);
-    
+
     const entries = await fs.readdir(src, { withFileTypes: true });
-    
+
     for (const entry of entries) {
       const srcPath = path.join(src, entry.name);
       const destPath = path.join(dest, entry.name);
-      
+
       if (entry.isDirectory()) {
         await this.copyDirectory(srcPath, destPath);
       } else if (entry.isFile()) {
@@ -138,7 +141,11 @@ export class FileUtils {
     return await fs.readFile(filePath, encoding);
   }
 
-  async writeFile(filePath: string, content: string | Buffer, options?: { createDirs?: boolean }): Promise<void> {
+  async writeFile(
+    filePath: string,
+    content: string | Buffer,
+    options?: { createDirs?: boolean }
+  ): Promise<void> {
     if (options?.createDirs) {
       const dir = path.dirname(filePath);
       await this.ensureDirectory(dir);
@@ -176,15 +183,15 @@ export class FileUtils {
     options?: { followSymlinks?: boolean; maxDepth?: number }
   ): Promise<void> {
     const opts = { followSymlinks: false, maxDepth: Infinity, ...options };
-    
+
     async function walk(currentPath: string, depth: number): Promise<void> {
       if (depth > opts.maxDepth) return;
-      
+
       const entries = await fs.readdir(currentPath, { withFileTypes: true });
-      
+
       for (const entry of entries) {
         const fullPath = path.join(currentPath, entry.name);
-        
+
         if (entry.isDirectory()) {
           const stats = await fs.stat(fullPath);
           await callback(fullPath, stats);
@@ -195,7 +202,7 @@ export class FileUtils {
         }
       }
     }
-    
+
     await walk(dirPath, 0);
   }
 
@@ -245,13 +252,13 @@ export class FileUtils {
 
   async findFiles(dir: string, pattern: string): Promise<string[]> {
     const results: string[] = [];
-    
+
     const walk = async (currentDir: string): Promise<void> => {
       const entries = await this.readDirectoryWithTypes(currentDir);
-      
+
       for (const entry of entries) {
         const fullPath = path.join(currentDir, entry.name);
-        
+
         if (entry.isDirectory()) {
           await walk(fullPath);
         } else if (entry.isFile()) {
@@ -262,7 +269,7 @@ export class FileUtils {
         }
       }
     };
-    
+
     await walk(dir);
     return results;
   }
@@ -271,7 +278,7 @@ export class FileUtils {
     // Normalize path separators
     const normalizedPath = filePath.replace(/\\/g, '/');
     const normalizedPattern = pattern.replace(/\\/g, '/');
-    
+
     // Convert glob pattern to regex
     const regexPattern = normalizedPattern
       .replace(/\./g, '\\.')
@@ -279,7 +286,7 @@ export class FileUtils {
       .replace(/\*/g, '[^/]*')
       .replace(/@@GLOBSTAR@@/g, '.*')
       .replace(/\?/g, '.');
-    
+
     const regex = new RegExp(`^${regexPattern}$`);
     return regex.test(normalizedPath);
   }
@@ -298,24 +305,24 @@ export class FileUtils {
       const name = filename || '';
       callback(event, name);
     });
-    
+
     // Add error handling
     watcher.on('error', (error: Error) => {
       console.error(`Watch error for ${dirPath}:`, error);
     });
-    
+
     return watcher;
   }
 
   formatBytes(bytes: number, decimals: number = 2): string {
     if (bytes === 0) return '0 B';
-    
+
     const k = 1024;
     const dm = decimals < 0 ? 0 : decimals;
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    
+
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
+
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
   }
 
@@ -324,7 +331,7 @@ export class FileUtils {
     await this.ensureDirectory(nmcTmpDir);
     return nmcTmpDir;
   }
-  
+
   getTempDirectorySync(): string {
     const nmcTmpDir = path.join(os.tmpdir(), 'nmc');
 

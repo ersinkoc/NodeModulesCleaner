@@ -14,7 +14,11 @@ vi.mock('fs/promises', async (importOriginal) => {
   return { ...actual, default: actual };
 });
 
-async function project(root: string, name: string, files: Record<string, number> = { 'dep/index.js': 100 }): Promise<string> {
+async function project(
+  root: string,
+  name: string,
+  files: Record<string, number> = { 'dep/index.js': 100 }
+): Promise<string> {
   const dir = path.join(root, name);
   await fs.mkdir(path.join(dir, 'node_modules'), { recursive: true });
   await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ name }));
@@ -56,7 +60,8 @@ describe('SizeCalculator correctness', () => {
     await fs.symlink(dir, path.join(dir, 'link-self'), 'dir');
 
     const linkSizes =
-      (await fs.lstat(path.join(dir, 'link-out'))).size + (await fs.lstat(path.join(dir, 'link-self'))).size;
+      (await fs.lstat(path.join(dir, 'link-out'))).size +
+      (await fs.lstat(path.join(dir, 'link-self'))).size;
     expect(await calc.calculateDirSize(dir)).toBe(100 + linkSizes);
   });
 
@@ -91,11 +96,13 @@ describe('SizeCalculator correctness', () => {
     const realLstat = fsp.lstat.bind(fsp);
     let inFlight = 0;
     let peak = 0;
-    const spy = vi.spyOn(fsp, 'lstat').mockImplementation((async (...args: Parameters<typeof fs.lstat>) => {
+    const spy = vi.spyOn(fsp, 'lstat').mockImplementation((async (
+      ...args: Parameters<typeof fs.lstat>
+    ) => {
       inFlight++;
       peak = Math.max(peak, inFlight);
       try {
-        await new Promise(r => setImmediate(r));
+        await new Promise((r) => setImmediate(r));
         return await (realLstat as any)(...args);
       } finally {
         inFlight--;
@@ -166,14 +173,16 @@ describe('Scanner correctness', () => {
 
     const results = await scanner.scan(root);
 
-    expect(results.map(r => r.path)).toEqual([path.join(root, 'app', 'node_modules')]);
+    expect(results.map((r) => r.path)).toEqual([path.join(root, 'app', 'node_modules')]);
   });
 
   it('still skips hidden directories below the root unless includeHidden', async () => {
     await project(base, '.cache-proj');
     await project(base, 'visible');
 
-    expect((await scanner.scan(base)).map(r => r.projectPath)).toEqual([path.join(base, 'visible')]);
+    expect((await scanner.scan(base)).map((r) => r.projectPath)).toEqual([
+      path.join(base, 'visible'),
+    ]);
     expect((await scanner.scan(base, { includeHidden: true })).length).toBe(2);
   });
 
@@ -191,7 +200,7 @@ describe('Scanner correctness', () => {
 
     const results = await scanner.scan(path.join(dir, 'node_modules'));
 
-    expect(results.map(r => r.path)).toEqual([path.join(dir, 'node_modules')]);
+    expect(results.map((r) => r.path)).toEqual([path.join(dir, 'node_modules')]);
   });
 
   it('never follows symlinks out of the root', async () => {
@@ -202,11 +211,15 @@ describe('Scanner correctness', () => {
     await fs.symlink(outside, path.join(root, 'link-to-outside'), 'dir');
     // A node_modules that is a symlink is not reported either.
     await fs.mkdir(path.join(root, 'linked-proj'));
-    await fs.symlink(path.join(outside, 'foreign', 'node_modules'), path.join(root, 'linked-proj', 'node_modules'), 'dir');
+    await fs.symlink(
+      path.join(outside, 'foreign', 'node_modules'),
+      path.join(root, 'linked-proj', 'node_modules'),
+      'dir'
+    );
 
     const results = await scanner.scan(root);
 
-    expect(results.map(r => r.path)).toEqual([path.join(root, 'mine', 'node_modules')]);
+    expect(results.map((r) => r.path)).toEqual([path.join(root, 'mine', 'node_modules')]);
   });
 
   it('applies exclude patterns relative to the root and absolute', async () => {
@@ -216,7 +229,7 @@ describe('Scanner correctness', () => {
 
     const results = await scanner.scan(base, { excludePaths: ['keep-me', '**/vendor/**'] });
 
-    expect(results.map(r => path.basename(r.projectPath))).toEqual(['other']);
+    expect(results.map((r) => path.basename(r.projectPath))).toEqual(['other']);
   });
 
   it('honours maxDepth (0 is not replaced by the default)', async () => {
@@ -224,7 +237,9 @@ describe('Scanner correctness', () => {
     await project(path.join(base, 'a', 'b'), 'deep');
 
     expect(await scanner.scan(base, { maxDepth: 0 })).toEqual([]);
-    expect((await scanner.scan(base, { maxDepth: 1 })).map(r => path.basename(r.projectPath))).toEqual(['top']);
+    expect(
+      (await scanner.scan(base, { maxDepth: 1 })).map((r) => path.basename(r.projectPath))
+    ).toEqual(['top']);
     expect((await scanner.scan(base, { maxDepth: 3 })).length).toBe(2);
   });
 
@@ -232,13 +247,16 @@ describe('Scanner correctness', () => {
     const dir = path.join(base, 'pnpm-proj');
     const store = path.join(dir, 'node_modules', '.pnpm', 'dep@1.0.0', 'node_modules', 'dep');
     await fs.mkdir(store, { recursive: true });
-    await fs.writeFile(path.join(store, 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
+    await fs.writeFile(
+      path.join(store, 'package.json'),
+      JSON.stringify({ name: 'dep', version: '1.0.0' })
+    );
     await fs.writeFile(path.join(store, 'index.js'), Buffer.alloc(1000));
     await fs.symlink(store, path.join(dir, 'node_modules', 'dep'), 'dir');
 
     const [info] = (await scanner.scan(base)) as [NodeModulesInfo];
 
-    expect(info.packages.map(p => p.name)).toEqual(['dep']);
+    expect(info.packages.map((p) => p.name)).toEqual(['dep']);
     const pkgJsonSize = (await fs.stat(path.join(store, 'package.json'))).size;
     const linkSize = (await fs.lstat(path.join(dir, 'node_modules', 'dep'))).size;
     expect(info.size).toBe(1000 + pkgJsonSize + linkSize);
@@ -258,7 +276,9 @@ describe('SizeCalculator helpers', () => {
 
   it('calculateWithProgress reports every file and the total', async () => {
     const calls: Array<[number, number]> = [];
-    const size = await calc.calculateWithProgress(base, (current, total) => calls.push([current, total]));
+    const size = await calc.calculateWithProgress(base, (current, total) =>
+      calls.push([current, total])
+    );
 
     expect(size).toBe(40);
     expect(calls[calls.length - 1]).toEqual([2, 2]);
@@ -273,7 +293,12 @@ describe('SizeCalculator helpers', () => {
     expect(diff.difference).toBe(10);
 
     const stats = await calc.getDirectoryStats(base);
-    expect(stats).toMatchObject({ totalSize: 40, fileCount: 2, directoryCount: 2, averageFileSize: 20 });
+    expect(stats).toMatchObject({
+      totalSize: 40,
+      fileCount: 2,
+      directoryCount: 2,
+      averageFileSize: 20,
+    });
     expect(stats.largestFile!.size).toBe(30);
   });
 

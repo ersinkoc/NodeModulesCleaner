@@ -6,17 +6,25 @@ import { cleanCommand, runClean, type CleanIO } from '../../src/cli/commands/cle
 import { prompt } from '../../src/cli/prompt';
 import { TEST_FIXTURES_DIR } from '../setup';
 
-const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+const exists = (p: string) =>
+  fs.lstat(p).then(
+    () => true,
+    () => false
+  );
 
 async function project(root: string, name: string, ageDays = 0): Promise<string> {
   const nm = path.join(root, name, 'node_modules');
   await fs.mkdir(path.join(nm, 'dep'), { recursive: true });
   await fs.writeFile(path.join(root, name, 'package.json'), JSON.stringify({ name }));
-  await fs.writeFile(path.join(nm, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
+  await fs.writeFile(
+    path.join(nm, 'dep', 'package.json'),
+    JSON.stringify({ name: 'dep', version: '1.0.0' })
+  );
   if (ageDays > 0) {
     // Untouched for ageDays: package.json, the top-level entries and the directory.
     const t = new Date(Date.now() - ageDays * 86400000);
-    for (const p of [path.join(root, name, 'package.json'), path.join(nm, 'dep'), nm]) await fs.utimes(p, t, t);
+    for (const p of [path.join(root, name, 'package.json'), path.join(nm, 'dep'), nm])
+      await fs.utimes(p, t, t);
   }
   return nm;
 }
@@ -37,7 +45,7 @@ const io = (interactive: boolean, answer = false): CleanIO & { asked: number } =
     confirm: async () => {
       state.asked++;
       return answer;
-    }
+    },
   };
   return state;
 };
@@ -118,7 +126,12 @@ describe('nmc clean', () => {
     await fs.utimes(path.join(oldBig, 'blob'), t, t);
     await fs.utimes(oldBig, t, t);
 
-    expect(await runClean(parse([root, '--older-than', '30', '--larger-than', '1', '--force']), io(false))).toBe(0);
+    expect(
+      await runClean(
+        parse([root, '--older-than', '30', '--larger-than', '1', '--force']),
+        io(false)
+      )
+    ).toBe(0);
 
     expect(await exists(oldBig)).toBe(false);
     expect(await exists(oldSmall)).toBe(true);
@@ -129,7 +142,9 @@ describe('nmc clean', () => {
     const keep = await project(root, 'keep-me');
     const drop = await project(root, 'drop-me');
 
-    expect(await runClean(parse([root, '--all', '--force', '--exclude', '**/keep-me/**']), io(false))).toBe(0);
+    expect(
+      await runClean(parse([root, '--all', '--force', '--exclude', '**/keep-me/**']), io(false))
+    ).toBe(0);
 
     expect(await exists(keep)).toBe(true);
     expect(await exists(drop)).toBe(false);
@@ -139,7 +154,10 @@ describe('nmc clean', () => {
     const a = await project(path.join(root, 'one'), 'a');
     const b = await project(path.join(root, 'two'), 'b');
 
-    const code = await runClean(parse([path.join(root, 'one'), path.join(root, 'two'), root, '--all', '--force']), io(false));
+    const code = await runClean(
+      parse([path.join(root, 'one'), path.join(root, 'two'), root, '--all', '--force']),
+      io(false)
+    );
 
     expect(code).toBe(0);
     expect(await exists(a)).toBe(false);
@@ -182,10 +200,12 @@ describe('nmc clean', () => {
     const nmA = await project(path.join(root, 'a'), 'app', 3);
     const nmB = await project(path.join(root, 'b'), 'app', 3);
     let labels: string[] = [];
-    const select = vi.spyOn(prompt, 'multiSelect').mockImplementationOnce(async (_question, choices) => {
-      labels = choices;
-      return [choices[1]!];
-    });
+    const select = vi
+      .spyOn(prompt, 'multiSelect')
+      .mockImplementationOnce(async (_question, choices) => {
+        labels = choices;
+        return [choices[1]!];
+      });
     try {
       expect(await runClean(parse([root, '--interactive']), io(true, true))).toBe(0);
     } finally {

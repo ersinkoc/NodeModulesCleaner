@@ -38,16 +38,13 @@ export class Cleaner {
    * `options.force` is accepted for backwards compatibility but no longer bypasses
    * these checks; skipping the confirmation prompt is a CLI concern.
    */
-  async clean(
-    targets: NodeModulesInfo[] | string[],
-    options?: CleanOptions
-  ): Promise<CleanResult> {
+  async clean(targets: NodeModulesInfo[] | string[], options?: CleanOptions): Promise<CleanResult> {
     const opts: CleanOptions = {
       dryRun: false,
       backup: false,
       force: false,
       interactive: false,
-      ...options
+      ...options,
     };
 
     const cleaned: string[] = [];
@@ -93,7 +90,9 @@ export class Cleaner {
 
         if (opts.dryRun) {
           wouldClean.push(targetPath);
-          console.log(colors.yellow(`[DRY RUN] Would ${isLink ? 'unlink' : 'delete'}: ${targetPath}`));
+          console.log(
+            colors.yellow(`[DRY RUN] Would ${isLink ? 'unlink' : 'delete'}: ${targetPath}`)
+          );
           console.log(colors.gray(`  Size: ${sizeFormatted}`));
           if (typeof target !== 'string') {
             console.log(colors.gray(`  Packages: ${target.packageCount}`));
@@ -119,9 +118,12 @@ export class Cleaner {
         console.log(colors.gray(`  Freed: ${sizeFormatted}`));
       } catch (caught) {
         const error = caught as NodeJS.ErrnoException | undefined;
-        const partial = deleting && (await fileUtils.getLinkStats(targetPath)) ? ' (partially deleted)' : '';
+        const partial =
+          deleting && (await fileUtils.getLinkStats(targetPath)) ? ' (partially deleted)' : '';
         const what = deleting ? `Failed to delete${partial}` : 'Failed before deletion';
-        fail(`${what}: ${error && error.code ? `${error.code} ${error.path || ''}`.trim() : String(error)}`);
+        fail(
+          `${what}: ${error && error.code ? `${error.code} ${error.path || ''}`.trim() : String(error)}`
+        );
       }
     }
 
@@ -133,14 +135,11 @@ export class Cleaner {
       deletedCount: cleaned.length,
       totalSizeFreed: savedSpace,
       errors,
-      wouldClean
+      wouldClean,
     };
   }
 
-  async cleanSingle(
-    nodeModulesPath: string,
-    options?: CleanOptions
-  ): Promise<boolean> {
+  async cleanSingle(nodeModulesPath: string, options?: CleanOptions): Promise<boolean> {
     const result = await this.clean([nodeModulesPath], options);
     return result.failed.length === 0;
   }
@@ -158,10 +157,10 @@ export class Cleaner {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const projectPath = path.dirname(nodeModulesPath);
     const projectName = path.basename(projectPath);
-    
+
     const tmpDir = await fileUtils.getTempDirectory();
     const backupPath = path.join(tmpDir, `${projectName}_node_modules_${timestamp}`);
-    
+
     const source = await fileUtils.getLinkStats(nodeModulesPath);
     if (!source || !source.isDirectory()) {
       throw new Error(`Cannot back up ${nodeModulesPath}: not a directory`);
@@ -176,9 +175,9 @@ export class Cleaner {
       await fs.rm(backupPath, { recursive: true, force: true });
       throw error;
     }
-    
+
     console.log(colors.success(`Backup created successfully`));
-    
+
     return backupPath;
   }
 
@@ -189,14 +188,16 @@ export class Cleaner {
   ): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
     const results = await scanner.scan(rootPath);
-    
+
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - ageInDays);
-    
-    const oldTargets = results.filter(r => r.lastModified < cutoffDate);
-    
-    console.log(colors.info(`Found ${oldTargets.length} node_modules older than ${ageInDays} days`));
-    
+
+    const oldTargets = results.filter((r) => r.lastModified < cutoffDate);
+
+    console.log(
+      colors.info(`Found ${oldTargets.length} node_modules older than ${ageInDays} days`)
+    );
+
     return await this.clean(oldTargets, options);
   }
 
@@ -207,19 +208,18 @@ export class Cleaner {
   ): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
     const results = await scanner.scan(rootPath);
-    
+
     const sizeThreshold = sizeThresholdMB * 1024 * 1024;
-    const largeTargets = results.filter(r => r.size >= sizeThreshold);
-    
-    console.log(colors.info(`Found ${largeTargets.length} node_modules larger than ${sizeThresholdMB}MB`));
-    
+    const largeTargets = results.filter((r) => r.size >= sizeThreshold);
+
+    console.log(
+      colors.info(`Found ${largeTargets.length} node_modules larger than ${sizeThresholdMB}MB`)
+    );
+
     return await this.clean(largeTargets, options);
   }
 
-  async cleanDuplicates(
-    rootPath: string,
-    options?: CleanOptions
-  ): Promise<CleanResult> {
+  async cleanDuplicates(rootPath: string, options?: CleanOptions): Promise<CleanResult> {
     const { scanner } = await import('./scanner');
     const results = await scanner.scan(rootPath);
     const targetsToClean = await this.selectDuplicateTargets(results);
@@ -242,7 +242,7 @@ export class Cleaner {
     for (const dup of duplicates.packages) {
       if (dup.locations.length > 1) {
         const sortedLocations = results
-          .filter(r => dup.locations.includes(r.projectPath))
+          .filter((r) => dup.locations.includes(r.projectPath))
           .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
 
         for (const info of sortedLocations.slice(1)) {
@@ -280,7 +280,7 @@ export class Cleaner {
     if (await this.mayBeTrackedByGit(path.resolve(nodeModulesPath))) {
       return {
         valid: false,
-        reason: 'node_modules is not in .gitignore - may be tracked by git'
+        reason: 'node_modules is not in .gitignore - may be tracked by git',
       };
     }
 
@@ -297,8 +297,12 @@ export class Cleaner {
   private async mayBeTrackedByGit(nodeModulesPath: string): Promise<boolean> {
     const projectPath = path.dirname(nodeModulesPath);
     // Like git, never search up into a directory listed in GIT_CEILING_DIRECTORIES.
-    const ceilings = new Set((process.env.GIT_CEILING_DIRECTORIES ?? '')
-      .split(path.delimiter).filter(Boolean).map(dir => path.resolve(dir)));
+    const ceilings = new Set(
+      (process.env.GIT_CEILING_DIRECTORIES ?? '')
+        .split(path.delimiter)
+        .filter(Boolean)
+        .map((dir) => path.resolve(dir))
+    );
     const chain: string[] = [];
     let gitRoot: string | undefined;
     for (let dir = projectPath; ; dir = path.dirname(dir)) {
@@ -315,7 +319,7 @@ export class Cleaner {
     let ignored: boolean | undefined;
     for (const dir of chain) {
       const gitignorePath = path.join(dir, '.gitignore');
-      if (!await fileUtils.exists(gitignorePath)) continue;
+      if (!(await fileUtils.exists(gitignorePath))) continue;
       sawGitignore = true;
       const relative = path.relative(dir, nodeModulesPath).split(path.sep).join('/');
       ignored = applyGitignore(await fileUtils.readFile(gitignorePath), relative, ignored);
@@ -335,29 +339,31 @@ export class Cleaner {
       return 0;
     }
   }
-  
+
   private async countPackages(nodeModulesPath: string): Promise<number> {
     try {
       const entries = await fileUtils.readDirectory(nodeModulesPath);
-      return entries.filter(entry => !entry.startsWith('.')).length;
+      return entries.filter((entry) => !entry.startsWith('.')).length;
     } catch {
       return 0;
     }
   }
-  
+
   async deleteDirectory(dirPath: string): Promise<void> {
     assertNotRootOrHome(dirPath);
-    if (!await fileUtils.exists(dirPath)) {
+    if (!(await fileUtils.exists(dirPath))) {
       throw new Error(`Directory not found: ${dirPath}`);
     }
     await fileUtils.removeDirectory(dirPath, { recursive: true, force: true });
   }
-  
-  async cleanPackageLockFiles(projectPaths: string[]): Promise<{ cleaned: string[]; failed: string[]; deletedCount?: number; errors?: string[] }> {
+
+  async cleanPackageLockFiles(
+    projectPaths: string[]
+  ): Promise<{ cleaned: string[]; failed: string[]; deletedCount?: number; errors?: string[] }> {
     const cleaned: string[] = [];
     const failed: string[] = [];
     const errors: string[] = [];
-    
+
     for (const projectPath of projectPaths) {
       try {
         const lockFile = path.join(projectPath, 'package-lock.json');
@@ -370,15 +376,17 @@ export class Cleaner {
         errors.push(`Failed to delete lock file in ${projectPath}: ${String(error)}`);
       }
     }
-    
+
     return { cleaned, failed, deletedCount: cleaned.length, errors };
   }
-  
-  async cleanYarnLockFiles(projectPaths: string[]): Promise<{ cleaned: string[]; failed: string[]; deletedCount?: number; errors?: string[] }> {
+
+  async cleanYarnLockFiles(
+    projectPaths: string[]
+  ): Promise<{ cleaned: string[]; failed: string[]; deletedCount?: number; errors?: string[] }> {
     const cleaned: string[] = [];
     const failed: string[] = [];
     const errors: string[] = [];
-    
+
     for (const projectPath of projectPaths) {
       try {
         const lockFile = path.join(projectPath, 'yarn.lock');
@@ -391,47 +399,62 @@ export class Cleaner {
         errors.push(`Failed to delete lock file in ${projectPath}: ${String(error)}`);
       }
     }
-    
+
     return { cleaned, failed, deletedCount: cleaned.length, errors };
   }
-  
+
   // eslint-disable-next-line @typescript-eslint/require-await -- public async API around a synchronous command
   async cleanNpmCache(): Promise<{ success: boolean; message: string; sizeFreed?: number }> {
     try {
       execSync('npm cache clean --force', { stdio: 'pipe' });
       return { success: true, message: 'NPM cache cleaned successfully', sizeFreed: 0 };
     } catch (error) {
-      return { success: false, message: `Failed to clean NPM cache: ${String(error)}`, sizeFreed: 0 };
+      return {
+        success: false,
+        message: `Failed to clean NPM cache: ${String(error)}`,
+        sizeFreed: 0,
+      };
     }
   }
-  
+
   // eslint-disable-next-line @typescript-eslint/require-await -- public async API around a synchronous command
   async cleanYarnCache(): Promise<{ success: boolean; message: string; sizeFreed?: number }> {
     try {
       execSync('yarn cache clean', { stdio: 'pipe' });
       return { success: true, message: 'Yarn cache cleaned successfully', sizeFreed: 0 };
     } catch (error) {
-      return { success: false, message: `Failed to clean Yarn cache: ${String(error)}`, sizeFreed: 0 };
+      return {
+        success: false,
+        message: `Failed to clean Yarn cache: ${String(error)}`,
+        sizeFreed: 0,
+      };
     }
   }
-  
+
   getBackupPath(originalPath: string): string {
-    const timestamp = new Date().toISOString().replace(/[-:T]/g, '').replace(/\..+/, '').substring(0, 14);
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[-:T]/g, '')
+      .replace(/\..+/, '')
+      .substring(0, 14);
     const projectName = path.basename(path.dirname(originalPath));
-    return path.join(fileUtils.getTempDirectorySync(), `${projectName}_node_modules.backup.${timestamp}`);
+    return path.join(
+      fileUtils.getTempDirectorySync(),
+      `${projectName}_node_modules.backup.${timestamp}`
+    );
   }
-  
+
   async restore(backupPath: string, targetPath: string): Promise<void> {
-    if (!await fileUtils.exists(backupPath)) {
+    if (!(await fileUtils.exists(backupPath))) {
       throw new Error(`Backup not found: ${backupPath}`);
     }
-    
+
     assertNotRootOrHome(targetPath);
     // Remove existing if it exists
     if (await fileUtils.exists(targetPath)) {
       await fileUtils.removeDirectory(targetPath, { recursive: true, force: true });
     }
-    
+
     // Copy backup to target
     await fileUtils.copyDirectory(backupPath, targetPath);
   }
@@ -439,7 +462,9 @@ export class Cleaner {
 
 function assertNotRootOrHome(dirPath: string): void {
   if (isFilesystemRoot(dirPath) || isHomeDirectory(dirPath)) {
-    throw new Error(`Refusing to delete ${path.resolve(dirPath)}: file-system root or home directory`);
+    throw new Error(
+      `Refusing to delete ${path.resolve(dirPath)}: file-system root or home directory`
+    );
   }
 }
 

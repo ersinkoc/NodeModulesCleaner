@@ -20,14 +20,14 @@ export function setupParser(): void {
     name: 'help',
     alias: 'h',
     type: 'boolean',
-    description: 'Show help information'
+    description: 'Show help information',
   });
 
   argParser.addGlobalOption({
     name: 'version',
     alias: 'v',
     type: 'boolean',
-    description: 'Show version information'
+    description: 'Show version information',
   });
 
   argParser.addCommand('scan', scanCommand);
@@ -66,8 +66,8 @@ export async function main(args: string[]): Promise<number> {
   }
 
   const problems = [
-    ...(parsed.unknownOptions || []).map(option => `Unknown option: ${option}`),
-    ...(parsed.errors || [])
+    ...(parsed.unknownOptions || []).map((option) => `Unknown option: ${option}`),
+    ...(parsed.errors || []),
   ];
   if (problems.length > 0) {
     for (const problem of problems) {

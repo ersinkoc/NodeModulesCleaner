@@ -7,7 +7,7 @@ export class Spinner {
   private text = '';
   private stream = process.stderr;
   private isEnabled = process.stderr.isTTY && !process.env.CI;
-  
+
   // Allow override for testing
   setEnabled(enabled: boolean): void {
     this.isEnabled = enabled;
@@ -24,17 +24,17 @@ export class Spinner {
       this.text = text;
     }
     this.currentFrame = 0;
-    
+
     if (!this.isEnabled) {
       const output = `${colors.cyan(this.frames[0]!)} ${this.text}`;
       process.stdout.write(output);
       return;
     }
-    
+
     if (this.interval) {
       return; // Already running, don't restart
     }
-    
+
     // Render immediately
     this.render();
 
@@ -47,7 +47,7 @@ export class Spinner {
   private render(): void {
     const frame = this.frames[this.currentFrame]!;
     const output = `${colors.cyan(frame)} ${this.text}`;
-    
+
     if (this.stream && this.stream.clearLine) {
       this.stream.clearLine(0);
       this.stream.cursorTo(0);
@@ -128,7 +128,7 @@ export class Spinner {
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
-      
+
       if (this.isEnabled) {
         // Clear the line
         process.stdout.write('\r\x1b[K');

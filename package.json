@@ -34,15 +34,16 @@
     "dev:web": "node scripts/dev-server.cjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint src tests --max-warnings=0",
-    "format": "prettier --write \"src/**/*.ts\"",
+    "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:package": "node scripts/check-package.mjs",
-    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
     "package": "node scripts/package.cjs",
     "prepack": "npm run build",
-    "prepublishOnly": "npm run check && npm run build && npm run test:package"
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "format:check": "prettier --check ."
   },
   "keywords": [
     "node_modules",

@@ -11,12 +11,20 @@ interface Reply {
   body: string;
 }
 
-function request(port: number, method: string, urlPath: string, headers: Record<string, string> = {}, body?: string): Promise<Reply> {
+function request(
+  port: number,
+  method: string,
+  urlPath: string,
+  headers: Record<string, string> = {},
+  body?: string
+): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers }, res => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers }, (res) => {
       let data = '';
-      res.on('data', chunk => (data += chunk));
-      res.on('end', () => resolve({ status: res.statusCode || 0, headers: res.headers, body: data }));
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () =>
+        resolve({ status: res.statusCode || 0, headers: res.headers, body: data })
+      );
     });
     req.on('error', reject);
     if (body !== undefined) req.write(body);
@@ -24,10 +32,25 @@ function request(port: number, method: string, urlPath: string, headers: Record<
   });
 }
 
-const json = (port: number, urlPath: string, payload: unknown, headers: Record<string, string> = {}) =>
-  request(port, 'POST', urlPath, { 'Content-Type': 'application/json', ...headers }, JSON.stringify(payload));
+const json = (
+  port: number,
+  urlPath: string,
+  payload: unknown,
+  headers: Record<string, string> = {}
+) =>
+  request(
+    port,
+    'POST',
+    urlPath,
+    { 'Content-Type': 'application/json', ...headers },
+    JSON.stringify(payload)
+  );
 
-const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+const exists = (p: string) =>
+  fs.lstat(p).then(
+    () => true,
+    () => false
+  );
 
 // The server only ever sees paths under a fresh TEST_FIXTURES_DIR subdirectory.
 describe('WebServer', () => {
@@ -50,7 +73,10 @@ describe('WebServer', () => {
     const nm = path.join(root, name, 'node_modules');
     await fs.mkdir(path.join(nm, 'dep'), { recursive: true });
     await fs.writeFile(path.join(root, name, 'package.json'), JSON.stringify({ name }));
-    await fs.writeFile(path.join(nm, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
+    await fs.writeFile(
+      path.join(nm, 'dep', 'package.json'),
+      JSON.stringify({ name: 'dep', version: '1.0.0' })
+    );
     return nm;
   }
 
@@ -82,7 +108,13 @@ describe('WebServer', () => {
   it('rejects non-JSON POSTs (no CSRF via HTML forms)', async () => {
     const dir = path.join(root, 'x');
     await fs.mkdir(dir);
-    const res = await request(port, 'POST', '/api/clean', { 'Content-Type': 'application/x-www-form-urlencoded' }, 'targets=x&force=1');
+    const res = await request(
+      port,
+      'POST',
+      '/api/clean',
+      { 'Content-Type': 'application/x-www-form-urlencoded' },
+      'targets=x&force=1'
+    );
     expect(res.status).toBe(415);
     expect(await exists(dir)).toBe(true);
   });
@@ -130,7 +162,13 @@ describe('WebServer', () => {
   });
 
   it('survives malformed JSON', async () => {
-    const res = await request(port, 'POST', '/api/analyze', { 'Content-Type': 'application/json' }, '{not json');
+    const res = await request(
+      port,
+      'POST',
+      '/api/analyze',
+      { 'Content-Type': 'application/json' },
+      '{not json'
+    );
     expect(res.status).toBe(400);
     const health = await request(port, 'GET', '/api/health');
     expect(health.status).toBe(200);
@@ -144,7 +182,7 @@ describe('WebServer', () => {
 
   it('streams events without a wildcard CORS header', async () => {
     const headers = await new Promise<http.IncomingHttpHeaders>((resolve, reject) => {
-      const req = http.get({ host: '127.0.0.1', port, path: '/api/events' }, res => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/api/events' }, (res) => {
         resolve(res.headers);
         res.destroy();
       });
@@ -167,9 +205,13 @@ describe('Router', () => {
 
   beforeEach(async () => {
     server = new WebServer();
-    server.addRoute('GET', '/api/items/:id', (req: any, res: any) => res.json({ id: req.params.id, q: req.query.q }));
+    server.addRoute('GET', '/api/items/:id', (req: any, res: any) =>
+      res.json({ id: req.params.id, q: req.query.q })
+    );
     server.addRoute('GET', '/api/go', (_req: any, res: any) => res.redirect('/'));
-    server.addRoute('GET', '/api/html', (_req: any, res: any) => res.setCookie('a', 'b').send('<p>x</p>'));
+    server.addRoute('GET', '/api/html', (_req: any, res: any) =>
+      res.setCookie('a', 'b').send('<p>x</p>')
+    );
     server.addRoute('GET', '/api/throws', () => {
       throw new Error('boom');
     });
@@ -207,7 +249,9 @@ describe('Router', () => {
     await other.start(0, '127.0.0.1');
     const otherPort = (other.address() as { port: number }).port;
     try {
-      expect((await request(otherPort, 'GET', '/api/health', { Host: `localhost:${otherPort}` })).status).toBe(200);
+      expect(
+        (await request(otherPort, 'GET', '/api/health', { Host: `localhost:${otherPort}` })).status
+      ).toBe(200);
       expect((await request(otherPort, 'GET', '/api/health', { Host: '[::1]' })).status).toBe(200);
     } finally {
       await other.stop();

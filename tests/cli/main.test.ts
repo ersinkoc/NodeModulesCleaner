@@ -1,4 +1,13 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type Mock, type MockInstance } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { main, readVersion } from '../../src/cli/index';
@@ -6,14 +15,17 @@ import { TEST_FIXTURES_DIR } from '../setup';
 
 import pkg from '../../package.json';
 
-const logged = () => (console.log as Mock).mock.calls.map(c => c.join(' ')).join('\n');
-const errored = () => (console.error as Mock).mock.calls.map(c => c.join(' ')).join('\n');
+const logged = () => (console.log as Mock).mock.calls.map((c) => c.join(' ')).join('\n');
+const errored = () => (console.error as Mock).mock.calls.map((c) => c.join(' ')).join('\n');
 
 async function project(root: string, name: string): Promise<string> {
   const nm = path.join(root, name, 'node_modules');
   await fs.mkdir(path.join(nm, 'dep'), { recursive: true });
   await fs.writeFile(path.join(root, name, 'package.json'), JSON.stringify({ name }));
-  await fs.writeFile(path.join(nm, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '2.0.0' }));
+  await fs.writeFile(
+    path.join(nm, 'dep', 'package.json'),
+    JSON.stringify({ name: 'dep', version: '2.0.0' })
+  );
   await fs.writeFile(path.join(nm, 'dep', 'index.js'), Buffer.alloc(2048));
   return nm;
 }
@@ -43,7 +55,7 @@ describe('nmc main()', () => {
     expect(logged()).toContain('Usage: nmc <command>');
   });
 
-  it('<command> --help prints that command\'s options', async () => {
+  it("<command> --help prints that command's options", async () => {
     expect(await main(['clean', '--help'])).toBe(0);
     expect(logged()).toContain('Usage: nmc clean');
     expect(logged()).toContain('--dry-run');

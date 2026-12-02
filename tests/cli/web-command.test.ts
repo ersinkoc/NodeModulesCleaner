@@ -9,7 +9,12 @@ import esmDefault from '../../src/index.esm';
 import type { OptionValue } from '../../src/types';
 import { TEST_FIXTURES_DIR } from '../setup';
 
-const parsed = (options: Record<string, OptionValue>) => ({ command: 'web', args: [], options, flags: new Set<string>() });
+const parsed = (options: Record<string, OptionValue>) => ({
+  command: 'web',
+  args: [],
+  options,
+  flags: new Set<string>(),
+});
 
 describe('nmc web', () => {
   let previousExitCode: typeof process.exitCode;
@@ -24,7 +29,8 @@ describe('nmc web', () => {
   afterEach(async () => {
     await webServer.stop();
     for (const listener of process.listeners('SIGINT')) {
-      if (!sigintBefore.includes(listener as any)) process.removeListener('SIGINT', listener as any);
+      if (!sigintBefore.includes(listener as any))
+        process.removeListener('SIGINT', listener as any);
     }
     process.exitCode = previousExitCode;
   });
@@ -52,13 +58,13 @@ describe('nmc web', () => {
 
   it('reports a port that is already in use', async () => {
     const blocker = net.createServer();
-    await new Promise<void>(resolve => blocker.listen(0, '127.0.0.1', () => resolve()));
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', () => resolve()));
     const port = (blocker.address() as net.AddressInfo).port;
     try {
       await webCommand.execute(parsed({ port, host: '127.0.0.1', open: false }));
       expect(process.exitCode).toBe(1);
     } finally {
-      await new Promise(resolve => blocker.close(resolve));
+      await new Promise((resolve) => blocker.close(resolve));
     }
   });
 });
