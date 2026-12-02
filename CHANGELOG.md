@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Changed
 - The package is now `"type": "module"` and built with tsup. The library ships as
   `dist/index.js` (ESM, with `dist/index.d.ts`) and `dist/index.cjs` (CommonJS, with
@@ -181,7 +183,8 @@ published 1.0.1 ran every command twice and `--version` printed `v1.0.0`).
 - **0.9.0** - Beta release
 - **0.5.0** - Alpha release
 
-[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.1.0...v1.2.0
 [1.0.1]: https://github.com/ersinkoc/NodeModulesCleaner/releases/tag/v1.0.1
 [1.0.0]: https://github.com/ersinkoc/NodeModulesCleaner/releases/tag/v1.0.0
 [0.9.0]: https://github.com/ersinkoc/NodeModulesCleaner/releases/tag/v0.9.0
