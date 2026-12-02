@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `nmc clean --interactive` could delete a node_modules you did not select. Two projects
+  with the same name, size and age (two clones of one repo, say) got the same label in
+  the list, and every selected label was mapped back to the first project with that
+  label. Each entry now also shows its project path, and the selection is mapped back
+  exactly.
+- Number options are parsed strictly. `--age 2w` was read as 2 days and `--size 1G` as
+  1 MB (only the leading number counted), so `nmc clean --age 2w --force` deleted
+  node_modules that were only a few days old. Values with a unit suffix or other text
+  are now rejected with exit code 2.
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed

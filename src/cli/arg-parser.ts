@@ -134,7 +134,8 @@ export class ArgParser {
     };
     const takeValue = (name: string, option: OptionConfig, raw: string): void => {
       const value = this.parseValue(raw, option.type);
-      if (option.type === 'number' && !Number.isFinite(parseFloat(raw))) {
+      // Strict: `--age 2w` or `--size 1G` must not be read as 2 days / 1 MB.
+      if (option.type === 'number' && !Number.isFinite(strictNumber(raw))) {
         result.errors!.push(`Option --${name} expects a number, got "${raw}"`);
       }
       setOption(name, value);
@@ -310,7 +311,7 @@ export class ArgParser {
   private parseValue(value: string, type: 'string' | 'number' | 'boolean'): OptionValue {
     switch (type) {
       case 'number': {
-        const num = parseFloat(value);
+        const num = strictNumber(value);
         return isNaN(num) ? 0 : num;
       }
       case 'boolean':
@@ -373,3 +374,8 @@ export class ArgParser {
 }
 
 export const argParser = new ArgParser();
+
+/** The whole string as a number (NaN for '', '2w', '1G', ...), unlike parseFloat. */
+function strictNumber(raw: string): number {
+  return raw.trim() === '' ? NaN : Number(raw);
+}

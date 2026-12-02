@@ -262,19 +262,19 @@ async function interactiveSelection(results: NodeModulesInfo[]): Promise<NodeMod
   console.log('\n' + colors.bold('Interactive Selection Mode'));
   console.log(colors.gray('Select node_modules to clean:\n'));
 
-  const choices = results.map((r) => {
+  // Each label includes the project path: projects with the same name, size and age
+  // must stay distinguishable (for the user, and when mapping the answer back).
+  const byChoice = new Map<string, NodeModulesInfo>();
+  for (const r of results) {
     const age = Math.floor(
       (Date.now() - r.lastModified.getTime()) / (1000 * 60 * 60 * 24)
     );
-    return `${r.projectName || path.basename(r.projectPath)} (${r.sizeFormatted}, ${age} days old)`;
-  });
+    byChoice.set(`${r.projectName || path.basename(r.projectPath)} (${r.sizeFormatted}, ${age} days old) ${r.projectPath}`, r);
+  }
 
-  const selected = await prompt.multiSelect('Select directories to clean:', choices);
-  
-  return selected.map(choice => {
-    const index = choices.indexOf(choice);
-    return results[index]!;
-  });
+  const selected = await prompt.multiSelect('Select directories to clean:', Array.from(byChoice.keys()));
+
+  return selected.map(choice => byChoice.get(choice)!);
 }
 
 function displayCleanResults(result: CleanResult, dryRun: boolean): void {

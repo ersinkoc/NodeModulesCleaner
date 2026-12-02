@@ -3,6 +3,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { ArgParser } from '../../src/cli/arg-parser';
 import { cleanCommand, runClean, type CleanIO } from '../../src/cli/commands/clean';
+import { prompt } from '../../src/cli/prompt';
 import { TEST_FIXTURES_DIR } from '../setup';
 
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
@@ -164,6 +165,35 @@ describe('nmc clean', () => {
     // Non-interactive and no --force: even if the guard regressed nothing could be deleted.
     const code = await runClean(parse([path.parse(root).root, '--all', '--dry-run']), io(false));
     expect(code).toBe(1);
+  });
+
+  it('rejects numbers with a unit suffix instead of misreading them (--age 2w is not 2 days)', async () => {
+    for (const raw of ['2w', '1G', '30d', '']) {
+      const parser = new ArgParser();
+      parser.addCommand('clean', cleanCommand);
+      expect(parser.parse(['clean', root, '--age', raw]).errors?.length, raw).toBeGreaterThan(0);
+    }
+    expect(parse([root, '--age', '0.5']).options.age).toBe(0.5);
+  });
+
+  it('--interactive cleans the selected project even when two have the same name, size and age', async () => {
+    const nmA = await project(path.join(root, 'a'), 'app', 3);
+    const nmB = await project(path.join(root, 'b'), 'app', 3);
+    let labels: string[] = [];
+    const select = vi.spyOn(prompt, 'multiSelect').mockImplementationOnce(async (_question, choices) => {
+      labels = choices;
+      return [choices[1]!];
+    });
+    try {
+      expect(await runClean(parse([root, '--interactive']), io(true, true))).toBe(0);
+    } finally {
+      select.mockRestore();
+    }
+    // Exactly one was deleted, and it is the one the second label names.
+    const [aLeft, bLeft] = [await exists(nmA), await exists(nmB)];
+    expect(labels).toHaveLength(2);
+    expect(aLeft !== bLeft).toBe(true);
+    expect(labels[1]).toContain(path.dirname(aLeft ? nmB : nmA));
   });
 
   it('rejects negative ages', async () => {
