@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Documentation
 - The README's Programmatic API example is now run by the test suite (`tests/readme`, against a
   temporary fixture tree, as a dry run). The README now says that `cleaner.clean()` prints each
@@ -223,7 +225,8 @@ published 1.0.1 ran every command twice and `--version` printed `v1.0.0`).
 - **0.9.0** - Beta release
 - **0.5.0** - Alpha release
 
-[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.1.0...v1.2.0
