@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `nmc analyze --json --report <file>` printed the JSON and returned without writing the report,
+  with no error. The report is now written with `--json` too; its confirmation goes to stderr,
+  so stdout stays the JSON document.
+- `nmc scan --limit N`: the summary's "Total node_modules" counted only the N listed rows while
+  "Total size" and "Total packages" covered every node_modules found (e.g. "Total node_modules: 1"
+  next to the size of all three). The summary now describes everything found; `--limit` only
+  shortens the list (and the `--json` array).
+
 ## [1.3.1] - 2026-12-02
 
 ### Documentation

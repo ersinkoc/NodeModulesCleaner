@@ -143,6 +143,32 @@ describe('nmc main()', () => {
     await expect(fs.readFile(report, 'utf8')).resolves.toContain('NODE_MODULES ANALYSIS REPORT');
   });
 
+  it('analyze --json --report also writes the report (was: silently skipped)', async () => {
+    await project(root, 'a');
+    const report = path.join(root, 'report.txt');
+
+    expect(await main(['analyze', root, '--json', '--report', report])).toBe(0);
+    await expect(fs.readFile(report, 'utf8')).resolves.toContain('NODE_MODULES ANALYSIS REPORT');
+    // stdout is still only the JSON document; the confirmation goes to stderr
+    const out = (console.log as Mock).mock.calls;
+    expect(out).toHaveLength(1);
+    expect(() => JSON.parse(out[0]![0]) as unknown).not.toThrow();
+    expect(errored()).toContain(`Report saved to: ${report}`);
+  });
+
+  it('scan --limit shortens the list, not the summary (was: limited count with full totals)', async () => {
+    await project(root, 'a');
+    await project(root, 'b');
+    await project(root, 'c');
+
+    expect(await main(['scan', root, '--limit', '1'])).toBe(0);
+    expect(logged()).toContain('Total node_modules: 3');
+    expect(logged()).toContain('Total packages: 3');
+    expect(['a', 'b', 'c'].filter((name) => logged().includes(path.join(root, name)))).toHaveLength(
+      1
+    );
+  });
+
   it('clean --dry-run via main deletes nothing', async () => {
     const nm = await project(root, 'a');
     expect(await main(['clean', root, '--all', '--dry-run', '--force'])).toBe(0);

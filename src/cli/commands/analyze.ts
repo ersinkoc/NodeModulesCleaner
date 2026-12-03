@@ -106,8 +106,17 @@ export const analyzeCommand: CommandHandler = {
 
       if (!json) spinner.succeed('Analysis complete');
 
+      const saveReport = async (): Promise<void> => {
+        if (!args.options.report) return;
+        const report = analyzer.generateReport(analysis.results, analysis.statistics);
+        await fileUtils.writeFile(args.options.report as string, report);
+        // With --json this goes to stderr, so stdout stays the JSON document.
+        log(colors.success(`\nReport saved to: ${args.options.report}`));
+      };
+
       if (json) {
         console.log(JSON.stringify(analysis, null, 2));
+        await saveReport();
         return;
       }
 
@@ -131,11 +140,7 @@ export const analyzeCommand: CommandHandler = {
         }
       }
 
-      if (args.options.report) {
-        const report = analyzer.generateReport(analysis.results, analysis.statistics);
-        await fileUtils.writeFile(args.options.report as string, report);
-        console.log(colors.success(`\nReport saved to: ${args.options.report}`));
-      }
+      await saveReport();
     } catch (error) {
       if (!json) spinner.fail('Analysis failed');
       console.error(colors.error(`Error: ${String(error)}`));

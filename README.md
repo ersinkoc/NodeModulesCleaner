@@ -75,7 +75,7 @@ nmc scan ~/projects --depth 5 --sort size
 **Options:**
 - `--depth <n>` - Maximum directory depth (default: 10)
 - `--sort <field>` - Sort by: `size`, `age`, `name`, `packages`
-- `--limit <n>` - Limit number of results
+- `--limit <n>` - List at most N results (the summary still covers every node_modules found)
 - `--min-size <MB>` - Minimum size threshold
 - `--exclude <patterns>` - Comma-separated glob patterns to skip, e.g. `"**/vendor/**,**/keep/**"`
 - `--hidden` - Also look inside hidden (dot) directories below the scan root
@@ -113,7 +113,7 @@ nmc analyze ~/projects --find-duplicates
 - `--age-threshold <days>` - Only include node_modules not modified for more than this many days (see `--older-than` below for how the date is determined)
 - `--depth <n>`, `--exclude <patterns>` - As for `scan`
 - `--json` - Output as JSON
-- `--report <file>` - Save a plain-text report
+- `--report <file>` - Save a plain-text report (also with `--json`)
 
 **Example Output (abridged):**
 ```

@@ -129,6 +129,8 @@ export const scanCommand: CommandHandler = {
           break;
       }
 
+      // The summary describes every node_modules found; --limit only shortens the list.
+      const totalCount = results.length;
       const totalSize = results.reduce((sum, r) => sum + r.size, 0);
       const totalPackages = results.reduce((sum, r) => sum + r.packageCount, 0);
 
@@ -143,7 +145,7 @@ export const scanCommand: CommandHandler = {
       displayResults(results);
 
       console.log('\n' + colors.bold('Summary:'));
-      console.log(`  Total node_modules: ${colors.cyan(results.length.toString())}`);
+      console.log(`  Total node_modules: ${colors.cyan(totalCount.toString())}`);
       console.log(`  Total size: ${colors.yellow(fileUtils.formatBytes(totalSize))}`);
       console.log(`  Total packages: ${colors.green(totalPackages.toString())}`);
 
