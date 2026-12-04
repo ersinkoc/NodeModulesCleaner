@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-04
+
 ### Fixed
 - `nmc analyze --json --report <file>` printed the JSON and returned without writing the report,
   with no error. The report is now written with `--json` too; its confirmation goes to stderr,
@@ -237,7 +239,8 @@ published 1.0.1 ran every command twice and `--version` printed `v1.0.0`).
 - **0.9.0** - Beta release
 - **0.5.0** - Alpha release
 
-[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/ersinkoc/NodeModulesCleaner/compare/v1.2.0...v1.2.1
