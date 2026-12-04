@@ -284,6 +284,26 @@ describe('SizeCalculator helpers', () => {
     expect(calls[calls.length - 1]).toEqual([2, 2]);
   });
 
+  it('calculateWithProgress rejects with an error thrown by the callback', async () => {
+    const error = new Error('progress callback failed');
+    let calls = 0;
+    await expect(
+      calc.calculateWithProgress(base, () => {
+        calls++;
+        throw error;
+      })
+    ).rejects.toBe(error);
+    expect(calls).toBe(1);
+  });
+
+  it('calculateWithProgress logs a promise rejected by an async callback', async () => {
+    const error = new Error('async progress callback failed');
+    vi.mocked(console.error).mockClear();
+    await calc.calculateWithProgress(base, () => Promise.reject(error) as unknown as void);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(console.error).toHaveBeenCalledWith('[@oxog/nmc] Error in a callback:', error);
+  });
+
   it('calculateMultiple, compareDirectories and getDirectoryStats', async () => {
     const sizes = await calc.calculateMultiple([path.join(base, 'a'), path.join(base, 'a', 'b')]);
     expect(sizes.get(path.join(base, 'a'))).toBe(40);

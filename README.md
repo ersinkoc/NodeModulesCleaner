@@ -238,6 +238,10 @@ console.log(result.wouldClean);
 `cleaner.clean()` applies the same safety checks as the CLI; it does not prompt. It prints
 each directory it deletes (or, with `dryRun`, would delete) with its size to the console.
 
+Errors thrown by your callbacks (`scan()`'s `onUnreadable`, the progress callback of
+`sizeCalculator.calculateWithProgress()`) reject the call that ran them; a promise such a
+callback returns is not awaited, and its rejection is logged with `console.error`.
+
 ## ⚙️ Configuration
 
 There is no configuration file; all settings are command-line options. (Earlier

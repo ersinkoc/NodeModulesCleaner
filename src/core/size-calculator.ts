@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { type Dirent } from 'fs';
 import { type ProgressCallback } from '../types/index';
+import { handleCallbackResult } from '../lib/callback';
 
 export class SizeCalculator {
   private cache = new Map<string, { size: number; timestamp: number }>();
@@ -154,37 +155,41 @@ export class SizeCalculator {
 
     totalFiles = await countFiles(dirPath);
 
+    // Only unreadable entries are skipped: an error thrown by the callback
+    // rejects the call.
     const processDirectory = async (dir: string): Promise<number> => {
       let size = 0;
 
+      let entries: Dirent[];
       try {
-        const entries = await fs.readdir(dir, { withFileTypes: true });
-
-        for (const entry of entries) {
-          const fullPath = path.join(dir, entry.name);
-
-          try {
-            if (entry.isDirectory()) {
-              size += await processDirectory(fullPath);
-            } else if (entry.isFile()) {
-              const stats = await fs.stat(fullPath);
-              size += stats.size;
-              processedFiles++;
-              callback(processedFiles, totalFiles, `Processing: ${entry.name}`);
-            }
-          } catch {
-            /* unreadable: skip */
-          }
-        }
+        entries = await fs.readdir(dir, { withFileTypes: true });
       } catch {
-        /* unreadable: skip */
+        return size; /* unreadable: skip */
+      }
+
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+
+        if (entry.isDirectory()) {
+          size += await processDirectory(fullPath);
+        } else if (entry.isFile()) {
+          let fileSize: number;
+          try {
+            fileSize = (await fs.stat(fullPath)).size;
+          } catch {
+            continue; /* unreadable: skip */
+          }
+          size += fileSize;
+          processedFiles++;
+          handleCallbackResult(callback(processedFiles, totalFiles, `Processing: ${entry.name}`));
+        }
       }
 
       return size;
     };
 
     const totalSize = await processDirectory(dirPath);
-    callback(totalFiles, totalFiles, 'Complete');
+    handleCallbackResult(callback(totalFiles, totalFiles, 'Complete'));
 
     return totalSize;
   }

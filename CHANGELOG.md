@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `sizeCalculator.calculateWithProgress()` silently dropped an error thrown by the progress
+  callback (it was caught as if the file were unreadable) and kept going. The call now rejects
+  with that error; unreadable files and directories are still skipped.
+- A promise returned by an async `onUnreadable` (`scan()`) or progress callback was never
+  given a rejection handler, so a rejection became an unhandled rejection. It is now logged
+  with `console.error` (`[@oxog/nmc]` prefix).
+
 ## [1.3.2] - 2026-12-04
 
 ### Fixed

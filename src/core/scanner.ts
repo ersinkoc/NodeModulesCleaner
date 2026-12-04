@@ -5,6 +5,7 @@ import { type NodeModulesInfo, type ScanOptions, type PackageInfo } from '../typ
 import { fileUtils } from '../lib/file-utils';
 import { sizeCalculator } from './size-calculator';
 import { glob } from '../lib/glob';
+import { handleCallbackResult } from '../lib/callback';
 
 /** The package.json fields the scanner reads. */
 interface PackageJsonFields {
@@ -117,7 +118,7 @@ export class Scanner {
         const error = caught as NodeJS.ErrnoException;
         // A path removed while scanning (or a file given as the root) is not unreadable.
         if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR')
-          options.onUnreadable?.(currentPath, error);
+          handleCallbackResult(options.onUnreadable?.(currentPath, error));
         return;
       }
 

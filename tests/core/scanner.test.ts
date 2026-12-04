@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Scanner } from '../../src/core/scanner';
 import { createTestProject, TEST_FIXTURES_DIR } from '../setup';
 import * as path from 'path';
@@ -197,6 +197,27 @@ describe('Scanner', () => {
       // Running as root bypasses the permission bits: then nothing is unreadable.
       const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
       expect(unreadable).toEqual(isRoot ? [] : [locked]);
+    } finally {
+      await fs.chmod(locked, 0o755);
+    }
+  });
+
+  it('logs a promise rejected by an async onUnreadable', async () => {
+    const root = await fs.mkdtemp(path.join(TEST_FIXTURES_DIR, 'unreadable-async-'));
+    const locked = path.join(root, 'locked');
+    await fs.mkdir(path.join(locked, 'app'), { recursive: true });
+    await fs.chmod(locked, 0o000);
+    const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+    try {
+      const error = new Error('async onUnreadable failed');
+      vi.mocked(console.error).mockClear();
+      await new Scanner().scan(root, {
+        onUnreadable: () => Promise.reject(error) as unknown as void,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!isRoot) {
+        expect(console.error).toHaveBeenCalledWith('[@oxog/nmc] Error in a callback:', error);
+      }
     } finally {
       await fs.chmod(locked, 0o755);
     }
