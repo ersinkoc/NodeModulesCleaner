@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Total size" and "Total packages" covered every node_modules found (e.g. "Total node_modules: 1"
   next to the size of all three). The summary now describes everything found; `--limit` only
   shortens the list (and the `--json` array).
+- `analyzer.analyze(results, { findDuplicates: undefined })` returned no duplicate report: an
+  option passed as `undefined` replaced its default (`findDuplicates: true`). Options passed as
+  `undefined` now keep their defaults.
 
 ## [1.3.1] - 2026-12-02
 

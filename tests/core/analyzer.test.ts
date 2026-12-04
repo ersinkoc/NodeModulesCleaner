@@ -107,6 +107,16 @@ describe('Analyzer', () => {
 
       expect(analysis.duplicates).toBeUndefined();
     });
+
+    it('keeps the defaults for options passed as undefined', async () => {
+      const analysis = await analyzer.analyze(mockResults, {
+        sizeThreshold: undefined,
+        findDuplicates: undefined,
+      });
+
+      expect(analysis.results.length).toBe(2);
+      expect(analysis.duplicates?.totalDuplicates).toBe(1);
+    });
   });
 
   describe('analyzeDuplicates', () => {

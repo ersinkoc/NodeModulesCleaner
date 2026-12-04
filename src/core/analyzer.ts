@@ -6,6 +6,13 @@ import {
   type AnalyzeOptions,
 } from '../types/index';
 
+/** Options passed as `undefined` keep their defaults instead of replacing them. */
+function withoutUndefined<T extends object>(options: T | undefined): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(options ?? {}).filter(([, value]) => value !== undefined)
+  ) as Partial<T>;
+}
+
 export class Analyzer {
   async analyze(
     results: NodeModulesInfo[],
@@ -19,7 +26,7 @@ export class Analyzer {
       sizeThreshold: 0,
       ageThreshold: 0,
       findDuplicates: true,
-      ...options,
+      ...withoutUndefined(options),
     };
 
     let filteredResults = [...results];
